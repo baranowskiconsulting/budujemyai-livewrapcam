@@ -1,0 +1,16 @@
+{
+  "name": "budujemyai-live",
+  "version": "0.1.0",
+  "description": "BudujemyAI Live — narzędzie `live` do sterowania OBS Studio (obs-websocket 5): kadr 2560×1440, transmisja szkoleń na YouTube i nagranie lokalne. Autor: Daniel Baranowski, BudujemyAI.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "live": "bin/live"
+  },
+  "scripts": {
+    "test": "node --test \"testy/**/*.test.js\""
+  }
+}

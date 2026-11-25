@@ -1,0 +1,2 @@
+# Końce wierszy są częścią plików: .cmd musi mieć CRLF (cmd.exe), reszta LF. Git niczego nie przelicza.
+* -text

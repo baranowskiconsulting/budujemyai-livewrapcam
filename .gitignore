@@ -1,0 +1,6 @@
+# Folder roboczy: hasło do sterowania OBS, ustawienia kadru, stan i dziennik strażnika. Nigdy do gita.
+runtime/
+node_modules/
+*.log
+Thumbs.db
+.DS_Store
