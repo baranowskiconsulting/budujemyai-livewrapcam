@@ -4,6 +4,7 @@
 import { SUBSKRYPCJE } from '../obs.js';
 import { czekajAz, zObs } from '../polaczenie.js';
 import { decybele, kontrolaPrzedStartem } from '../scena.js';
+import { odmowaStraznika } from '../straznik.js';
 import { czytajUstawienia, zapiszPlik } from '../ustawienia.js';
 import { BladLive } from '../wynik.js';
 
@@ -48,7 +49,9 @@ export async function wykonaj(arg, k) {
     }
 
     // Strażnik rusza PRZED transmisją: gdyby to polecenie padło w połowie, koniec transmisji i tak jest pilnowany.
+    // Bez potwierdzonego „czuwa” (właściwy PID, plakietka, gdy trzeba) nic nie rusza.
     const straznik = await k.uruchomStraznika({ limitMin: limitGodzin * 60 });
+    if (straznik.czuwa === false) return { ...odmowaStraznika(straznik), ostrzezenia: kontrola.ostrzezenia };
 
     await klient.zadanie('StartStream');
     const ruszyla = await czekajAz(k, async () => (await klient.zadanie('GetStreamStatus')).outputActive, 20000);

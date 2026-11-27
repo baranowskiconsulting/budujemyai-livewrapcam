@@ -6,7 +6,7 @@
 - Opis polecenia: `live <polecenie> --pomoc`. Lista poleceń: `live`.
 - Wynik dla programu: dopisz `--json` (jeden obiekt JSON: `ok`, `kod`, `komunikat`, `wskazowka`, `linie`, `ostrzezenia`, `dane`).
 - Kody wyjścia: `0` — dobrze, `1` — błąd wykonania (np. OBS nie działa), `2` — złe wywołanie (w tym `live start` bez `--potwierdzam`).
-- Narzędzie niczego nie pyta w trakcie i nie potrzebuje paczek npm (Node 24, sam JavaScript).
+- Narzędzie niczego nie pyta w trakcie i nie potrzebuje paczek npm (Node 24, sam JavaScript). Paczka `electron` jest potrzebna tylko aplikacji na pulpicie (rozdział „Aplikacja na pulpicie”).
 
 ## Pierwsze uruchomienie
 
@@ -129,10 +129,62 @@ Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` też uruc
 | Kiedy | Co zatrzymuje |
 |---|---|
 | po limicie czasu (domyślnie 4 h od startu) | transmisję i nagranie |
-| po utracie sygnału życia (plik pulsu nieodświeżany 30 s; włączy go plakietka „NA ŻYWO” w etapie 2 przez `--puls-plik`) | transmisję |
+| po utracie kontaktu z plakietką aplikacji na pulpicie (plik `runtime\plakietka.puls` nieodświeżany 20 s; tylko strażnik uruchomiony przez aplikację, `--plakietka-plik`) | transmisję **i** nagranie |
+| po utracie sygnału życia (plik pulsu nieodświeżany 30 s; opcja `--puls-plik`, dziś nieużywana) | transmisję |
 | po 120 s, przez które transmisja nie ma połączenia z serwerem | transmisję |
 
-Sam się kończy, gdy nic już nie trwa, gdy OBS został zamknięty albo gdy przez minutę od startu nic nie ruszyło. Gdy przez 120 s nie może połączyć się ze sterowaniem przy żywym procesie OBS, zapisuje alarm w dzienniku i próbuje dalej. Stan: `runtime\straznik.json` (`live stan` pokazuje, czy czuwa), dziennik: `runtime\straznik.log`.
+Sam się kończy, gdy nic już nie trwa, gdy OBS został zamknięty albo gdy przez minutę od startu nic nie ruszyło. Gdy przez 120 s nie może połączyć się ze sterowaniem przy żywym procesie OBS, zapisuje alarm w dzienniku i próbuje dalej. Stan: `runtime\straznik.json` (`live stan` pokazuje, czy czuwa; pole `plakietka` mówi, czy pilnuje plakietki), dziennik: `runtime\straznik.log`.
+
+Strażnik uruchomiony z wiersza poleceń (`live start`, `live nagraj`) nie dostaje pliku plakietki i działa jak dotąd.
+
+`live start` i `live nagraj` (także z aplikacji) czekają do 5 s, aż nowy strażnik zapisze w `runtime\straznik.json` stan „czuwa” ze swoim numerem procesu (z aplikacji — także `plakietka: true`). Dopiero wtedy ruszają transmisja albo nagranie. Inaczej odmawiają:
+- `STRAZNIK_NIE_RUSZYL` — proces strażnika nie wstał, zakończył się albo nie zgłosił się w czasie (szczegóły w `runtime\straznik.log`);
+- `STRAZNIK_BEZ_PLAKIETKI` — tylko aplikacja: czuwa strażnik z wiersza poleceń, który nie pilnuje plakietki. Zakończ to, co trwa, odczekaj, aż strażnik sam się zakończy, i zacznij ponownie.
+
+## Aplikacja na pulpicie „Transmisja na żywo”
+
+Mała aplikacja (Electron 45.3.2) w folderze `aplikacja\`. Każdy przycisk woła **to samo polecenie co `live`** (te same kontrole, odmowy i komunikaty), więc to, co Daniel klika, Claude może zrobić poleceniem i odwrotnie.
+
+- Uruchamianie: skrót „Transmisja na żywo” na Pulpicie albo `Transmisja na zywo.cmd` w folderze repo (albo `npm start`). Druga kopia nie wstaje — pokazuje się okno już działającej.
+- Skrót na Pulpicie tworzy: `powershell -NoProfile -ExecutionPolicy Bypass -File narzedzia\skrot-na-pulpicie.ps1` (opcja `-Sprawdz` tylko pokazuje, co zrobi). Cel: `node_modules\electron\dist\electron.exe "<repo>"`, ikona `aplikacja\zasoby\transmisja.ico` (własna: czerwona kropka w pierścieniu; generator `aplikacja\zasoby\generuj-ikone.mjs`).
+- Instalacja Electrona (raz): `npm install`, potem `npm run instaluj-electron` (Electron 45 nie pobiera już programu sam przy `npm install`).
+
+### Okno główne
+
+| Element | Co robi | Polecenie pod spodem |
+|---|---|---|
+| stan OBS na górze | odpowiada / nie działa / milczy / nie wpuszcza, z opisem i wskazówką, odświeżany co 2 s (co 1 s, gdy coś trwa) | to samo rozpoznanie co `live stan` |
+| **Uruchom OBS** (tylko przy „OBS nie działa”) | otwiera `C:\OBS-BudujemyAI\Uruchom OBS BudujemyAI.cmd` przez `explorer.exe` (jak dwuklik) | — |
+| **Wybierz obszar** | okno na cały ekran (niżej) | `live obszar --x --y --szer --wys` |
+| **Podgląd kadru** | okno z obrazem kadru z OBS; „Odśwież” (F5) pobiera nowy, „Piksel w piksel” pokazuje 2560×1440 bez zmniejszania | `live zrzut runtime\podglad-kadru.png --nadpisz` |
+| Kamera: Pozycja, Rozmiar, „Kamera w kadrze” | lewo/środek/prawo; cały pas/S/M/L; wyłącz/włącz | `live obszar --pozycja …`, `--kamera …`, `--bez-kamery` / `--z-kamera` |
+| **Transmituj na YouTube** | okno potwierdzenia: „Transmisja na YouTube ruszy od razu. Czy w YouTube Studio jest zaplanowana transmisja z Twoim dedykowanym kluczem i właściwą widocznością (próby: Prywatna)?”, pole „Nagrywaj jednocześnie” (zaznaczone), „Tak, zaczynam” / „Anuluj” (domyślnie zaznaczone jest Anuluj) | `live start --potwierdzam [--nagrywaj]`; odmowy kontroli przed startem pokazuje pod przyciskami |
+| **Nagraj (bez YouTube)** | nagranie lokalne | `live nagraj` |
+| **Stop** (dwa kliknięcia) | kończy wszystko, co trwa: transmisję i nagranie, także nagranie zaczęte osobno | `live stop`, potem `live nagraj-stop` |
+
+Czynności idą jedna po drugiej (Stop kliknięty w trakcie startu czeka na jego koniec). Gdy transmisja albo nagranie ruszy, okno główne się chowa; przy odmowie zostaje z komunikatem. Gdy wszystko skończy się bez Stop w aplikacji (limit strażnika, Stop w OBS), plakietka znika, a okno główne wraca. Zamknięcie okna w trakcie tylko je chowa. Gdy nic nie trwa, zamknięcie okna kończy aplikację (OBS zostaje otwarty).
+
+### Wybór obszaru
+
+Wzorowany na oknie LocalCam: gotowe obszary (zapisany, **ostatni z LocalCam**, cały ekran, bez paska zadań, lewa i prawa 1920×1080), przeciąganie myszą w **dowolnych proporcjach** (obszar trafia do kadru piksel w piksel, więc 16:9 nie jest potrzebne; **Shift** trzyma 16:9), boki parzyste, przesuwanie zaznaczenia i narożniki, strzałki (z Shift co 20 px), **Enter** albo dwuklik — przyjmij, **Esc** — anuluj. Na żywo pokazuje wymiary, proporcje, skalę tekstu u kursanta (75% laptop 1920×1080, 100% monitor 2560×1440) i kadr z rachunku `src\kadr.js`: położenie obszaru, pas, kamerę. Obszar, który nie zmieści się w 2560×1440 piksel w piksel razem z pasem na kamerę, jest czerwony i nie da się go przyjąć — z tym samym wyjaśnieniem co w `live obszar`. Gdy polecenie odmówi (np. OBS zna inny rozmiar ekranu), okno pokazuje powód i zostaje otwarte.
+
+### Plakietka
+
+Małe okno w prawym górnym rogu, zawsze na wierzchu, widoczne przez cały czas transmisji albo nagrania (także zaczętych z wiersza poleceń): „NA ŻYWO” (czerwona) albo „NAGRYWANIE” (żółta), czas, bitrate (przy nagraniu: rozmiar pliku), zgubione klatki, stan połączenia („Połączenie z YouTube: dobre”, „YouTube: łączy ponownie…”, „Brak kontaktu z OBS — łączę ponownie…”), przycisk **Panel** (okno główne) i **Stop** (dwa kliknięcia). Da się ją przeciągnąć. Co 2 s odświeża `runtime\plakietka.puls`; strażnik uruchomiony przez aplikację kończy transmisję i nagranie po 20 s bez tego znaku (np. aplikacja padła albo została zamknięta siłą).
+
+### Bezpieczeństwo aplikacji
+
+- Wszystkie okna aplikacji (główne, plakietka, wybór obszaru, podgląd) są **wykluczone z przechwytywania ekranu** (`setContentProtection` przed pierwszym pokazaniem) — OBS ich nie widzi i nie trafiają do transmisji. Zrzuty ekranu innymi programami też pokażą je jako czarne.
+- Okna: izolacja kontekstu, piaskownica, bez Node; jedyny most to `aplikacja\preload\most.cjs` z listą kanałów, a proces główny sprawdza, które okno może wywołać który kanał (np. plakietka nie zacznie transmisji). Strony tylko z `app://live` (biała lista plików), ścisła CSP, bez sieci, bez uprawnień do kamery, mikrofonu i ekranu.
+- Hasło obs-websocket czyta wyłącznie proces główny (moduły z `src\`); do okien i do dziennika `runtime\aplikacja.log` trafiają tylko wyniki poleceń i napisy stanu.
+- Transmisja tylko z okna głównego, tylko po oknie potwierdzenia, a i tak przez `live start --potwierdzam` z jego kontrolą przed startem.
+
+### Pliki
+
+- `aplikacja\glowny\` — proces główny (`index.js`), okna (`okna.js`), kanały (`kanaly.js`), protokół `app://live` (`protokol.js`).
+- `aplikacja\wspolne\` — logika bez okien, testowana na atrapie OBS: `sterowanie.js` (przyciski → polecenia `live`), `monitor.js` (stan OBS, bitrate), `opis.js` (napisy), `geometria-obszaru.js` (okno wyboru obszaru, ocena rachunkiem kadru).
+- `aplikacja\okna\` — strony: `glowne`, `plakietka`, `obszar`, `podglad`.
+- `runtime\plakietka.puls`, `runtime\podglad-kadru.png`, `runtime\aplikacja.log` — poza gitem.
 
 ## Bezpieczeństwo
 
@@ -147,7 +199,7 @@ Sam się kończy, gdy nic już nie trwa, gdy OBS został zamknięty albo gdy prz
 - `runtime\ustawienia.json` — obszar, kamera (wysokość, pozycja, włączona), rozmiar monitora z OBS, fragmenty nazw urządzeń (`urzadzenia.kamera`, `urzadzenia.mikrofon`, `urzadzenia.mikrofonNie`), kolor tła, folder nagrań, limit strażnika.
 - `runtime\sesja.json` — czy nagranie ruszyło razem z transmisją (dla `live stop`).
 - Zmienne środowiskowe (testy, nietypowa instalacja): `LIVE_OBS` (folder OBS), `LIVE_RUNTIME`, `LIVE_ADRES` (domyślnie `ws://127.0.0.1:4455`), `LIVE_LOCALCAM_USTAWIENIA`.
-- Testy: `node --test` w folderze repo (atrapa serwera obs-websocket w `testy\pomoc\atrapa-obs.js`; bez ekranu, kamery i mikrofonu).
+- Testy: `npm test` w folderze repo (atrapa serwera obs-websocket w `testy\pomoc\atrapa-obs.js`; bez ekranu, kamery i mikrofonu; aplikacja testowana bez otwierania okien).
 
 ## Do sprawdzenia na prawdziwym OBS
 

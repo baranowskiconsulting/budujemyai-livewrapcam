@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Wybór obszaru</title>
+  <link rel="stylesheet" href="../wspolne.css">
+  <link rel="stylesheet" href="obszar.css">
+  <script type="module" src="obszar.js"></script>
+</head>
+<body class="ob">
+  <div class="ob-zaznaczenie" id="zaznaczenie" title="Przeciągnij, aby przesunąć. Dwuklik — przyjmij.">
+    <div class="ob-trojpodzial" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="ob-uchwyt ob-uchwyt--lg" data-uchwyt="lg" title="Zmień rozmiar"></div>
+    <div class="ob-uchwyt ob-uchwyt--pg" data-uchwyt="pg" title="Zmień rozmiar"></div>
+    <div class="ob-uchwyt ob-uchwyt--ld" data-uchwyt="ld" title="Zmień rozmiar"></div>
+    <div class="ob-uchwyt ob-uchwyt--pd" data-uchwyt="pd" title="Zmień rozmiar"></div>
+    <div class="ob-rozmiar" id="rozmiar">
+      <span class="ob-rozmiar__wymiary" id="wymiary">—</span>
+      <span class="ob-rozmiar__proporcje" id="proporcje">—</span>
+      <span class="ob-rozmiar__tekst" id="tekst-kursanta"></span>
+    </div>
+    <div class="ob-pasek-zadan" id="znacznik-paska" hidden><span class="ob-pasek-zadan__ikona" aria-hidden="true"></span>Pasek zadań trafi do transmisji</div>
+  </div>
+
+  <aside class="ob-panel" id="panel" aria-labelledby="tytul">
+    <header class="ob-panel__naglowek">
+      <span class="ob-znak" aria-hidden="true"></span>
+      <div>
+        <h1 class="ob-tytul" id="tytul">Obszar transmisji</h1>
+        <p class="ob-podtytul">To, co zaznaczysz, trafi do kadru piksel w piksel.</p>
+      </div>
+    </header>
+
+    <div class="ob-etykieta-sekcji">Gotowe obszary</div>
+    <div class="ob-presety" id="presety" role="group" aria-label="Gotowe obszary"></div>
+    <p class="ob-uwaga" id="localcam-uwaga" hidden></p>
+
+    <div class="ob-wskazowka">
+      <svg class="ob-wskazowka__ikona" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5V2.5H5M11 2.5h2.5V5M13.5 11v2.5H11M5 13.5H2.5V11"/><path d="M8 5.5v5M5.5 8h5"/></svg>
+      <span>Własny obszar: przeciągnij myszą po ekranie (dowolne proporcje). Przytrzymaj <kbd>Shift</kbd>, aby trzymać 16:9. Strzałki przesuwają zaznaczenie.</span>
+    </div>
+
+    <div class="ob-kadr" id="kadr" aria-live="polite">
+      <div class="ob-etykieta-sekcji">W kadrze 2560 × 1440</div>
+      <ul class="ob-kadr__linie" id="kadr-linie"></ul>
+    </div>
+
+    <div class="ob-blad" id="blad" role="alert" hidden></div>
+
+    <footer class="ob-stopka">
+      <button class="przycisk przycisk--duch" id="anuluj" type="button">Anuluj <kbd>Esc</kbd></button>
+      <button class="przycisk przycisk--glowny" id="zatwierdz" type="button">Przyjmij <kbd>Enter</kbd></button>
+    </footer>
+  </aside>
+</body>
+</html>

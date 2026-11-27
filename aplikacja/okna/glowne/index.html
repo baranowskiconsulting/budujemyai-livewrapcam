@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Transmisja na żywo</title>
+  <link rel="stylesheet" href="../wspolne.css">
+  <link rel="stylesheet" href="glowne.css">
+  <script type="module" src="glowne.js"></script>
+</head>
+<body>
+  <main class="gl">
+    <header class="gl-naglowek">
+      <span class="gl-znak" aria-hidden="true"></span>
+      <div>
+        <h1 class="gl-tytul">Transmisja na żywo</h1>
+        <p class="gl-podtytul">OBS, kadr 2560 × 1440, YouTube</p>
+      </div>
+    </header>
+
+    <section class="gl-karta" aria-live="polite">
+      <div class="gl-stan">
+        <span class="kropka" id="stan-kropka"></span>
+        <strong id="stan-tytul">Sprawdzam OBS…</strong>
+      </div>
+      <p class="gl-maly" id="stan-opis"></p>
+      <p class="gl-wskazowka" id="stan-wskazowka" hidden></p>
+      <button class="przycisk przycisk--glowny gl-pelny" id="uruchom-obs" type="button" hidden>Uruchom OBS</button>
+      <ul class="gl-trwa" id="trwa" hidden></ul>
+    </section>
+
+    <section class="gl-sekcja">
+      <h2 class="gl-etykieta">Kadr</h2>
+      <p class="gl-kadr" id="kadr-obszar">—</p>
+      <p class="gl-maly" id="kadr-tekst"></p>
+      <div class="gl-rzad">
+        <button class="przycisk" id="wybierz-obszar" type="button">Wybierz obszar</button>
+        <button class="przycisk" id="podglad" type="button">Podgląd kadru</button>
+      </div>
+    </section>
+
+    <section class="gl-sekcja">
+      <h2 class="gl-etykieta">Kamera</h2>
+      <div class="gl-pole">
+        <span class="gl-pole__nazwa">Pozycja</span>
+        <div class="gl-segment" id="pozycja" role="group" aria-label="Pozycja kamery">
+          <button type="button" data-wartosc="lewo">Lewo</button>
+          <button type="button" data-wartosc="srodek">Środek</button>
+          <button type="button" data-wartosc="prawo">Prawo</button>
+        </div>
+      </div>
+      <div class="gl-pole">
+        <span class="gl-pole__nazwa">Rozmiar</span>
+        <div class="gl-segment" id="rozmiar" role="group" aria-label="Rozmiar kamery">
+          <button type="button" data-wartosc="pas">Cały pas</button>
+          <button type="button" data-wartosc="S">S</button>
+          <button type="button" data-wartosc="M">M</button>
+          <button type="button" data-wartosc="L">L</button>
+        </div>
+      </div>
+      <label class="gl-przelacznik">
+        <input type="checkbox" id="kamera-wlaczona" role="switch">
+        <span class="gl-przelacznik__suwak" aria-hidden="true"></span>
+        <span>Kamera w kadrze</span>
+      </label>
+      <p class="gl-maly" id="kadr-kamera"></p>
+    </section>
+
+    <section class="gl-sekcja">
+      <h2 class="gl-etykieta">Na żywo</h2>
+      <button class="przycisk przycisk--czerwony gl-pelny gl-duzy" id="transmituj" type="button">Transmituj na YouTube</button>
+      <div class="gl-rzad">
+        <button class="przycisk" id="nagraj" type="button">Nagraj (bez YouTube)</button>
+        <button class="przycisk" id="stop" type="button">Stop</button>
+      </div>
+    </section>
+
+    <section id="wynik" hidden aria-live="polite"></section>
+  </main>
+
+  <dialog class="gl-dialog" id="potwierdzenie" aria-labelledby="potwierdzenie-tytul">
+    <h2 class="gl-dialog__tytul" id="potwierdzenie-tytul">Zaczynasz transmisję</h2>
+    <p class="gl-dialog__tekst">Transmisja na YouTube ruszy od razu. Czy w YouTube Studio jest zaplanowana transmisja z Twoim dedykowanym kluczem i właściwą widocznością (próby: Prywatna)?</p>
+    <label class="gl-wybor">
+      <input type="checkbox" id="nagrywaj-jednoczesnie" checked>
+      <span>Nagrywaj jednocześnie</span>
+    </label>
+    <div class="gl-dialog__przyciski">
+      <button class="przycisk przycisk--duch" id="anuluj-start" type="button">Anuluj</button>
+      <button class="przycisk przycisk--czerwony" id="tak-zaczynam" type="button">Tak, zaczynam</button>
+    </div>
+  </dialog>
+</body>
+</html>

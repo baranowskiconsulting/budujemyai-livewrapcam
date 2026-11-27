@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Podgląd kadru</title>
+  <link rel="stylesheet" href="../wspolne.css">
+  <link rel="stylesheet" href="podglad.css">
+  <script type="module" src="podglad.js"></script>
+</head>
+<body class="pg">
+  <header class="pg-pasek">
+    <button class="przycisk przycisk--glowny" id="odswiez" type="button">Odśwież <kbd>F5</kbd></button>
+    <button class="przycisk" id="skala" type="button" aria-pressed="false">Piksel w piksel</button>
+    <span class="pg-opis" id="opis">Obraz kadru 2560 × 1440 prosto z OBS (scena „Szkolenie”), bez transmisji.</span>
+  </header>
+  <section id="wynik" hidden></section>
+  <div class="pg-obraz" id="ramka">
+    <img id="obraz" alt="Kadr z OBS" hidden>
+  </div>
+</body>
+</html>

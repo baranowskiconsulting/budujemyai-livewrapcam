@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Plakietka stanu</title>
+  <link rel="stylesheet" href="../wspolne.css">
+  <link rel="stylesheet" href="plakietka.css">
+  <script type="module" src="plakietka.js"></script>
+</head>
+<body class="pl" data-rodzaj="nic">
+  <div class="pl-gora">
+    <span class="pl-kropka" aria-hidden="true"></span>
+    <strong class="pl-etykieta" id="etykieta">—</strong>
+    <span class="pl-czas" id="czas">00:00:00</span>
+  </div>
+  <div class="pl-dodatek" id="dodatek" hidden></div>
+  <div class="pl-liczby">
+    <span id="bitrate">—</span>
+    <span id="zgubione"></span>
+  </div>
+  <div class="pl-dol">
+    <span class="pl-polaczenie" id="polaczenie" data-poziom="dobrze">—</span>
+    <button class="pl-przycisk" id="panel" type="button" title="Pokaż okno główne">Panel</button>
+    <button class="pl-przycisk pl-przycisk--stop" id="stop" type="button">Stop</button>
+  </div>
+</body>
+</html>

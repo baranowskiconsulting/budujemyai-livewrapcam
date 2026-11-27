@@ -1,0 +1,11 @@
+/* Podgląd kadru: pasek z przyciskami, obraz dopasowany do okna albo piksel w piksel (przewijany). */
+html, body.pg { height: 100%; }
+body.pg { display: flex; flex-direction: column; }
+.pg-pasek { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--linia); background: var(--tlo-2); }
+.pg-opis { font-size: 12.5px; color: var(--tekst-2); }
+#wynik { margin: 10px 14px 0; }
+.pg-obraz { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px; background: #05070b; }
+.pg-obraz img { max-width: 100%; max-height: 100%; image-rendering: auto; box-shadow: 0 0 0 1px var(--linia); }
+.pg-obraz--pelny { display: block; overflow: auto; }
+.pg-obraz--pelny img { max-width: none; max-height: none; image-rendering: pixelated; }
+.przycisk[aria-pressed='true'] { background: var(--cyjan-tlo); border-color: var(--cyjan); color: #a5f3fc; }

@@ -37,6 +37,12 @@ export function sciezki(env = process.env) {
     sesja: path.join(runtime, 'sesja.json'),
     straznik: path.join(runtime, 'straznik.json'),
     dziennikStraznika: path.join(runtime, 'straznik.log'),
+    /** Znak życia plakietki aplikacji na pulpicie (odświeżany co 2 s; czyta go strażnik uruchomiony przez aplikację). */
+    plakietka: path.join(runtime, 'plakietka.puls'),
+    /** Ostatni podgląd kadru z aplikacji (zrzut z OBS). */
+    podglad: path.join(runtime, 'podglad-kadru.png'),
+    /** Dziennik aplikacji na pulpicie (bez hasła i bez treści odpowiedzi OBS). */
+    dziennikAplikacji: path.join(runtime, 'aplikacja.log'),
     localcam: env.LIVE_LOCALCAM_USTAWIENIA || 'C:\\dev\\budujemyai-localcam\\runtime\\ustawienia.json',
     adres: env.LIVE_ADRES || 'ws://127.0.0.1:4455',
   };

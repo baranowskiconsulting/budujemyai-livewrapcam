@@ -6,14 +6,20 @@
 //   1. po limicie czasu (domyślnie 4 h od startu strażnika): transmisję i nagranie;
 //   2. po utracie sygnału życia: gdy podano plik pulsu (--puls-plik), a nikt go nie odświeżył przez --puls-limit-s
 //      (domyślnie 30 s) — transmisję; nagranie lokalne trwa dalej. Plik pulsu odświeża plakietka „NA ŻYWO” (etap 2);
-//   3. po 120 s bez połączenia transmisji z serwerem (OBS cały czas „łączy ponownie”): transmisję; nagranie trwa dalej.
+//   3. po 120 s bez połączenia transmisji z serwerem (OBS cały czas „łączy ponownie”): transmisję; nagranie trwa dalej;
+//   4. po utracie kontaktu z plakietką stanu aplikacji na pulpicie: gdy podano plik znaku życia plakietki
+//      (--plakietka-plik), a nikt go nie odświeżył przez --plakietka-limit-s (domyślnie 20 s) — transmisję I nagranie.
+//      Plakietka jest jedynym widocznym znakiem, że coś idzie z ekranu; bez niej nic nie może trwać. Aplikacja odświeża
+//      plik co 2 s, dopóki okno plakietki żyje i jest widoczne. Strażnik uruchomiony z wiersza poleceń (bez aplikacji)
+//      nie dostaje tego pliku i działa jak dotąd.
 //
 // Czego nie umie: gdy sam strażnik przez 120 s nie może połączyć się ze sterowaniem OBS, a proces OBS żyje, zapisuje
 // alarm w dzienniku i próbuje dalej — bez sterowania nie da się nic zatrzymać, a OBS nie wolno zabijać.
 //
 // Kończy pracę, gdy nic już nie trwa, gdy OBS został zamknięty albo po wykonaniu zatrzymania.
 //
-// Uruchomienie: node src/straznik.js [--limit-min 240] [--puls-plik <plik>] [--puls-limit-s 30] [--okres-ms 2000]
+// Uruchomienie: node src/straznik.js [--limit-min 240] [--puls-plik <plik>] [--puls-limit-s 30]
+//               [--plakietka-plik <plik>] [--plakietka-limit-s 20] [--okres-ms 2000]
 // Hasło czyta z pliku w folderze roboczym — nigdy z argumentów.
 
 import { spawn } from 'node:child_process';
@@ -28,6 +34,8 @@ import { sciezki, czytajHaslo, czytajJson, zapiszPlik } from './ustawienia.js';
 export const LIMIT_DOMYSLNY_MIN = 240;
 export const LIMIT_BEZ_POLACZENIA_MS = 120_000;
 export const LIMIT_PULSU_MS = 30_000;
+/** Po jakim czasie bez znaku życia plakietki (aplikacja na pulpicie) strażnik kończy transmisję i nagranie. */
+export const LIMIT_PLAKIETKI_MS = 20_000;
 /** Ile strażnik czeka na start transmisji albo nagrania, zanim uzna, że nie ma czego pilnować. */
 export const CZAS_NA_START_MS = 60_000;
 /** Po poleceniu zatrzymania OBS kończy wyjście przez kilka sekund — w tym czasie nie powtarzamy polecenia. */
@@ -48,13 +56,17 @@ export class Straznik {
    * @param {number} o.limitMs limit czasu od startu strażnika
    * @param {() => number|null} [o.czasPulsu] czas ostatniego sygnału życia w ms (null = brak); brak funkcji = puls wyłączony
    * @param {number} [o.limitPulsuMs]
+   * @param {() => number|null} [o.czasPlakietki] czas ostatniego znaku życia plakietki w ms (null = brak pliku);
+   *   brak funkcji = strażnik bez plakietki (uruchomiony z wiersza poleceń)
+   * @param {number} [o.limitPlakietkiMs]
    * @param {number} [o.limitBezPolaczeniaMs]
    * @param {number} [o.czasNaStartMs]
    * @param {(tekst: string) => void} [o.dziennik]
    */
   constructor({ polacz, teraz, czyProcesDziala, limitMs, czasPulsu, limitPulsuMs = LIMIT_PULSU_MS,
+    czasPlakietki, limitPlakietkiMs = LIMIT_PLAKIETKI_MS,
     limitBezPolaczeniaMs = LIMIT_BEZ_POLACZENIA_MS, czasNaStartMs = CZAS_NA_START_MS, dziennik = () => {} }) {
-    this.o = { polacz, teraz, czyProcesDziala, limitMs, czasPulsu, limitPulsuMs, limitBezPolaczeniaMs, czasNaStartMs, dziennik };
+    this.o = { polacz, teraz, czyProcesDziala, limitMs, czasPulsu, limitPulsuMs, czasPlakietki, limitPlakietkiMs, limitBezPolaczeniaMs, czasNaStartMs, dziennik };
     this.start = teraz();
     /** @type {import('./obs.js').KlientObs|null} */
     this.klient = null;
@@ -97,7 +109,7 @@ export class Straznik {
    * @returns {Promise<{koniec: boolean, powod?: string}>}
    */
   async krok() {
-    const { teraz, limitMs, limitBezPolaczeniaMs, czasNaStartMs, limitPulsuMs, czasPulsu, dziennik } = this.o;
+    const { teraz, limitMs, limitBezPolaczeniaMs, czasNaStartMs, limitPulsuMs, czasPulsu, czasPlakietki, limitPlakietkiMs, dziennik } = this.o;
     const t = teraz();
 
     let klient;
@@ -147,6 +159,17 @@ export class Straznik {
       return { koniec: false }; // następny obrót potwierdzi, że nic nie trwa
     }
 
+    // 2a. Utrata kontaktu z plakietką aplikacji: wszystko (ponowienie najwyżej co 15 s, jak przy każdym zatrzymaniu)
+    if (czasPlakietki) {
+      const od = Math.max(czasPlakietki() ?? this.start, this.start);
+      if (t - od >= limitPlakietkiMs) {
+        const powod = `brak znaku życia plakietki od ${Math.round((t - od) / 1000)} s`;
+        if (transmisja.outputActive) await this.#zatrzymaj(klient, 'transmisja', powod);
+        if (nagranie.outputActive) await this.#zatrzymaj(klient, 'nagranie', powod);
+        return { koniec: false };
+      }
+    }
+
     if (transmisja.outputActive) {
       // 2. Sygnał życia
       if (czasPulsu && !this.pulsZadzialal) {
@@ -183,27 +206,99 @@ export class Straznik {
 
 // ---------- uruchamianie strażnika w tle (dla `live start` i `live nagraj`) ----------
 
+/** Ile `live start` / `live nagraj` czeka, aż nowy strażnik zgłosi „czuwa” w pliku stanu. */
+export const CZAS_NA_STRAZNIKA_MS = 5000;
+
 /**
- * Uruchamia strażnika jako osobny proces w tle, jeśli jeszcze nie czuwa.
+ * Uruchamia strażnika jako osobny proces w tle, jeśli jeszcze nie czuwa, i CZEKA, aż zapisze stan „czuwa” ze swoim
+ * PID (i z plakietką, gdy o nią proszono). Wynik `czuwa: false` znaczy: nie wolno nic zaczynać (patrz odmowaStraznika).
+ * - `STRAZNIK_NIE_RUSZYL` — proces nie wstał (błąd uruchomienia, zakończył się, nie zgłosił się w czasie);
+ * - `STRAZNIK_BEZ_PLAKIETKI` — proszono o plakietkę (aplikacja), a czuwa strażnik z wiersza poleceń bez niej.
  * @param {ReturnType<typeof sciezki>} s
- * @param {{limitMin?: number, pulsPlik?: string, pulsLimitS?: number}} [o]
- * @returns {Promise<{uruchomiony: boolean, pid?: number, opis: string}>}
+ * @param {{limitMin?: number, pulsPlik?: string, pulsLimitS?: number, plakietkaPlik?: string, plakietkaLimitS?: number}} [o]
+ * @param {{spawn?: typeof spawn, srodowisko?: object, limitMs?: number, krokMs?: number}} [z] podmiany (testy, sprawdzenie na electron.exe)
+ * @returns {Promise<{czuwa: boolean, uruchomiony: boolean, pid?: number, opis: string, kod?: string, wskazowka?: string}>}
  */
-export async function uruchomStraznikaWTle(s, { limitMin = LIMIT_DOMYSLNY_MIN, pulsPlik, pulsLimitS } = {}) {
+export async function uruchomStraznikaWTle(s, o = {}, { spawn: uruchomProces = spawn, srodowisko, limitMs = CZAS_NA_STRAZNIKA_MS, krokMs = 100 } = {}) {
   const stan = stanStraznika(s);
   if (stan.czuwa) {
-    return { uruchomiony: false, pid: stan.pid, opis: `Strażnik już czuwa (od ${stan.start}, zakończy transmisję i nagranie najpóźniej o ${stan.limitDo}).` };
+    if (o.plakietkaPlik && !stan.plakietka) {
+      return {
+        czuwa: false, uruchomiony: false, pid: stan.pid, kod: 'STRAZNIK_BEZ_PLAKIETKI',
+        opis: `Czuwa strażnik uruchomiony z wiersza poleceń (od ${stan.start}), który nie pilnuje plakietki aplikacji — nie zaczynam z aplikacji.`,
+        wskazowka: 'Zakończ to, co trwa („live stop” / „live nagraj-stop” albo Stop w aplikacji), odczekaj kilkanaście sekund, aż strażnik sam się zakończy, i zacznij ponownie z aplikacji. Albo zacznij z wiersza poleceń.',
+      };
+    }
+    return {
+      czuwa: true, uruchomiony: false, pid: stan.pid,
+      opis: `Strażnik już czuwa (od ${stan.start}, zakończy transmisję i nagranie najpóźniej o ${stan.limitDo}).`,
+    };
   }
+  const p = procesStraznika(s, o, srodowisko);
+  let bladProcesu = null;
+  let koniecProcesu = null;
+  let proces;
+  try {
+    proces = uruchomProces(p.plik, p.argumenty, { detached: true, stdio: 'ignore', windowsHide: true, env: p.env });
+    proces.on('error', (e) => { bladProcesu = e; });
+    proces.on('exit', (kod) => { koniecProcesu = kod; });
+    proces.unref();
+  } catch (e) {
+    bladProcesu = e;
+  }
+  const nieRuszyl = (powod) => ({
+    czuwa: false, uruchomiony: false, pid: proces?.pid, kod: 'STRAZNIK_NIE_RUSZYL',
+    opis: `Strażnik nie ruszył (${powod}) — nie zaczynam, bo nikt nie pilnowałby końca.`,
+    wskazowka: `Sprawdź dziennik ${s.dziennikStraznika} i spróbuj ponownie. Gdy błąd się powtarza, zgłoś go z treścią dziennika.`,
+  });
+  const koniec = Date.now() + limitMs;
+  for (;;) {
+    if (bladProcesu) return nieRuszyl(`błąd uruchomienia: ${bladProcesu.message ?? bladProcesu}`);
+    const st = stanStraznika(s);
+    if (proces?.pid && st.czuwa && st.pid === proces.pid && (!o.plakietkaPlik || st.plakietka === true)) break;
+    if (koniecProcesu !== null) return nieRuszyl(`proces zakończył się z kodem ${koniecProcesu}`);
+    if (Date.now() >= koniec) return nieRuszyl(`nie zgłosił się w ${Math.round(limitMs / 1000)} s`);
+    await new Promise((r) => setTimeout(r, krokMs));
+  }
+  const limitDo = new Date(Date.now() + (o.limitMin ?? LIMIT_DOMYSLNY_MIN) * 60000);
+  return {
+    czuwa: true, uruchomiony: true, pid: proces.pid,
+    opis: `Strażnik uruchomiony: zakończy transmisję i nagranie najpóźniej o ${godzina(limitDo)}` +
+      (o.plakietkaPlik ? `, a także po ${o.plakietkaLimitS ?? LIMIT_PLAKIETKI_MS / 1000} s bez znaku życia plakietki.` : '.'),
+  };
+}
+
+/**
+ * Wynik polecenia, gdy strażnik nie czuwa tak, jak trzeba (`czuwa: false` z uruchomStraznikaWTle). Polecenia
+ * `start` i `nagraj` zwracają go ZAMIAST startu wyjścia.
+ * @param {{kod?: string, opis: string, wskazowka?: string}} w
+ */
+export function odmowaStraznika(w) {
+  return {
+    ok: false,
+    kod: w.kod ?? 'STRAZNIK_NIE_RUSZYL',
+    komunikat: w.opis,
+    ...(w.wskazowka ? { wskazowka: w.wskazowka } : {}),
+  };
+}
+
+/**
+ * Program, argumenty i środowisko procesu strażnika (bez uruchamiania — do testów). W aplikacji Electron
+ * `process.execPath` to electron.exe: ELECTRON_RUN_AS_NODE=1 każe mu działać jak zwykły Node.
+ * @param {ReturnType<typeof sciezki>} s
+ * @param {{limitMin?: number, pulsPlik?: string, pulsLimitS?: number, plakietkaPlik?: string, plakietkaLimitS?: number}} o
+ * @param {{execPath?: string, electron?: string|undefined, env?: NodeJS.ProcessEnv}} [srodowisko]
+ */
+export function procesStraznika(s, { limitMin = LIMIT_DOMYSLNY_MIN, pulsPlik, pulsLimitS, plakietkaPlik, plakietkaLimitS } = {},
+  { execPath = process.execPath, electron = process.versions.electron, env = process.env } = {}) {
   const argumenty = [fileURLToPath(import.meta.url), '--limit-min', String(limitMin)];
   if (pulsPlik) argumenty.push('--puls-plik', pulsPlik);
   if (pulsLimitS) argumenty.push('--puls-limit-s', String(pulsLimitS));
-  const proces = spawn(process.execPath, argumenty, {
-    detached: true, stdio: 'ignore', windowsHide: true,
-    env: { ...process.env, LIVE_RUNTIME: s.runtime, LIVE_OBS: s.obs, LIVE_ADRES: s.adres },
-  });
-  proces.unref();
-  const limitDo = new Date(Date.now() + limitMin * 60000);
-  return { uruchomiony: true, pid: proces.pid, opis: `Strażnik uruchomiony: zakończy transmisję i nagranie najpóźniej o ${godzina(limitDo)}.` };
+  if (plakietkaPlik) argumenty.push('--plakietka-plik', plakietkaPlik);
+  if (plakietkaPlik && plakietkaLimitS) argumenty.push('--plakietka-limit-s', String(plakietkaLimitS));
+  const e = { ...env, LIVE_RUNTIME: s.runtime, LIVE_OBS: s.obs, LIVE_ADRES: s.adres };
+  if (electron) e.ELECTRON_RUN_AS_NODE = '1';
+  return { plik: execPath, argumenty, env: e };
 }
 
 const godzina = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -224,12 +319,25 @@ export function stanStraznika(s, teraz = Date.now()) {
 
 // ---------- proces ----------
 
-function argumentyProcesu(argv) {
-  const o = { limitMin: LIMIT_DOMYSLNY_MIN, pulsPlik: null, pulsLimitS: LIMIT_PULSU_MS / 1000, okresMs: 2000 };
-  const klucze = { '--limit-min': 'limitMin', '--puls-limit-s': 'pulsLimitS', '--okres-ms': 'okresMs' };
+/** Czas ostatniej zmiany pliku w ms albo null, gdy pliku nie ma. @param {string} plik */
+function czasZmianyPliku(plik) {
+  try { return fs.statSync(plik).mtimeMs; } catch { return null; }
+}
+
+/** Argumenty procesu strażnika (eksport dla testów). @param {string[]} argv */
+export function argumentyProcesu(argv) {
+  const o = {
+    limitMin: LIMIT_DOMYSLNY_MIN, pulsPlik: null, pulsLimitS: LIMIT_PULSU_MS / 1000,
+    plakietkaPlik: null, plakietkaLimitS: LIMIT_PLAKIETKI_MS / 1000, okresMs: 2000,
+  };
+  const klucze = { '--limit-min': 'limitMin', '--puls-limit-s': 'pulsLimitS', '--plakietka-limit-s': 'plakietkaLimitS', '--okres-ms': 'okresMs' };
+  const pliki = { '--puls-plik': 'pulsPlik', '--plakietka-plik': 'plakietkaPlik' };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--puls-plik') o.pulsPlik = argv[++i];
-    else if (klucze[argv[i]]) {
+    if (pliki[argv[i]]) {
+      const plik = argv[++i];
+      if (!plik || plik.startsWith('--')) throw new Error(`straznik: ${argv[i - 1]} wymaga ścieżki pliku`);
+      o[pliki[argv[i - 1]]] = plik;
+    } else if (klucze[argv[i]]) {
       const n = Number(argv[++i]);
       if (!Number.isFinite(n) || n <= 0) throw new Error(`straznik: ${argv[i - 1]} musi być liczbą dodatnią`);
       o[klucze[argv[i - 1]]] = n;
@@ -260,7 +368,7 @@ async function glowna() {
     try {
       zapiszPlik(s.straznik, `${JSON.stringify({
         pid: process.pid, start: godzina(start), startIso: start.toISOString(), limitMin: o.limitMin, limitDo: godzina(limitDo),
-        puls: Boolean(o.pulsPlik), tetnoIso: new Date().toISOString(), ...reszta,
+        puls: Boolean(o.pulsPlik), plakietka: Boolean(o.plakietkaPlik), tetnoIso: new Date().toISOString(), ...reszta,
       }, null, 2)}\n`);
     } catch (e) {
       dziennik(`Nie udało się zapisać stanu: ${e?.message ?? e}`);
@@ -277,12 +385,15 @@ async function glowna() {
     czyProcesDziala: () => czyObsDziala(),
     limitMs: o.limitMin * 60000,
     limitPulsuMs: o.pulsLimitS * 1000,
-    czasPulsu: o.pulsPlik ? () => { try { return fs.statSync(o.pulsPlik).mtimeMs; } catch { return null; } } : undefined,
+    czasPulsu: o.pulsPlik ? () => czasZmianyPliku(o.pulsPlik) : undefined,
+    limitPlakietkiMs: o.plakietkaLimitS * 1000,
+    czasPlakietki: o.plakietkaPlik ? () => czasZmianyPliku(o.plakietkaPlik) : undefined,
     dziennik,
   });
 
   zapiszStan({ stan: 'czuwa' });
-  dziennik(`Start: limit ${o.limitMin} min (do ${godzina(limitDo)}), puls ${o.pulsPlik ? `z pliku ${o.pulsPlik}, limit ${o.pulsLimitS} s` : 'wyłączony'}.`);
+  dziennik(`Start: limit ${o.limitMin} min (do ${godzina(limitDo)}), puls ${o.pulsPlik ? `z pliku ${o.pulsPlik}, limit ${o.pulsLimitS} s` : 'wyłączony'}, ` +
+    `plakietka ${o.plakietkaPlik ? `z pliku ${o.plakietkaPlik}, limit ${o.plakietkaLimitS} s` : 'wyłączona (bez aplikacji)'}.`);
 
   let przerwij = false;
   process.on('SIGINT', () => { przerwij = true; });

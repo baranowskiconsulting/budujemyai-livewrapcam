@@ -1,0 +1,53 @@
+/* Okno główne: wąska kolumna (360–420 px), sekcje jedna pod drugą. */
+.gl { display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 20px; }
+
+.gl-naglowek { display: flex; align-items: center; gap: 12px; }
+.gl-znak { position: relative; width: 30px; height: 30px; border-radius: 9px; background: #1b2538; border: 1px solid var(--linia-2); flex-shrink: 0; }
+.gl-znak::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--czerwony); }
+.gl-tytul { margin: 0; font: 700 16px/1.2 var(--font); }
+.gl-podtytul { margin: 2px 0 0; font-size: 12px; color: var(--tekst-3); }
+
+.gl-karta { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--promien); background: var(--panel); border: 1px solid var(--linia); }
+.gl-stan { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.gl-maly { margin: 0; font-size: 12.5px; color: var(--tekst-2); }
+.gl-wskazowka { margin: 0; font-size: 12.5px; color: #a5f3fc; }
+.gl-trwa { margin: 0; padding: 8px 10px; list-style: none; border-radius: 8px; background: var(--czerwony-tlo); border: 1px solid rgba(239, 68, 68, 0.45); font: 600 12.5px/1.5 var(--font); }
+
+.gl-sekcja { display: flex; flex-direction: column; gap: 8px; }
+.gl-etykieta { margin: 4px 0 0; font: 700 11px/1 var(--font); letter-spacing: 0.09em; text-transform: uppercase; color: var(--tekst-3); }
+.gl-kadr { margin: 0; font: 600 14px/1.35 var(--font-mono); }
+.gl-rzad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gl-pelny { width: 100%; }
+.gl-duzy { min-height: 46px; font-size: 15px; }
+
+.gl-pole { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px; }
+.gl-pole__nazwa { font-size: 13px; color: var(--tekst-2); }
+.gl-segment { display: flex; border: 1px solid var(--linia-2); border-radius: 9px; overflow: hidden; }
+.gl-segment button {
+  flex: 1; min-height: 32px; padding: 0 6px; border: 0; border-left: 1px solid var(--linia-2);
+  background: var(--panel-2); color: var(--tekst-2); font: 600 13px/1 var(--font); cursor: pointer;
+}
+.gl-segment button:first-child { border-left: 0; }
+.gl-segment button:hover:not(:disabled) { background: #22304a; color: var(--tekst); }
+.gl-segment button[aria-pressed='true'] { background: var(--cyjan-tlo); color: #a5f3fc; box-shadow: inset 0 -2px 0 var(--cyjan); }
+.gl-segment button:disabled { opacity: 0.45; cursor: not-allowed; }
+.gl-segment button:focus-visible { outline: 2px solid var(--cyjan); outline-offset: -2px; }
+
+.gl-przelacznik { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; }
+.gl-przelacznik input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.gl-przelacznik__suwak { position: relative; width: 38px; height: 22px; border-radius: 11px; background: var(--linia-2); transition: background 120ms; flex-shrink: 0; }
+.gl-przelacznik__suwak::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 120ms; }
+.gl-przelacznik input:checked + .gl-przelacznik__suwak { background: var(--cyjan); }
+.gl-przelacznik input:checked + .gl-przelacznik__suwak::after { transform: translateX(16px); }
+.gl-przelacznik input:focus-visible + .gl-przelacznik__suwak { outline: 2px solid var(--cyjan); outline-offset: 2px; }
+
+.gl-dialog {
+  width: min(360px, calc(100vw - 32px)); padding: 18px; border-radius: 14px; border: 1px solid var(--linia-2);
+  background: var(--panel); color: var(--tekst); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.gl-dialog::backdrop { background: rgba(4, 7, 14, 0.7); }
+.gl-dialog__tytul { margin: 0 0 8px; font: 700 16px/1.25 var(--font); }
+.gl-dialog__tekst { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.gl-wybor { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.gl-wybor input { width: 16px; height: 16px; accent-color: var(--cyjan); }
+.gl-dialog__przyciski { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
