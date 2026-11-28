@@ -39,8 +39,18 @@
     </section>
 
     <section class="gl-sekcja">
-      <h2 class="gl-etykieta">Kamera</h2>
-      <div class="gl-pole">
+      <h2 class="gl-etykieta">Kamera i układ</h2>
+      <label class="gl-przelacznik">
+        <input type="checkbox" id="kamera-w-kadrze" role="switch">
+        <span class="gl-przelacznik__suwak" aria-hidden="true"></span>
+        <span>Kamera w kadrze <span class="gl-dopisek">pas na dole, kadr 2560 × 1440</span></span>
+      </label>
+      <label class="gl-przelacznik">
+        <input type="checkbox" id="kamera-w-obszarze" role="switch">
+        <span class="gl-przelacznik__suwak" aria-hidden="true"></span>
+        <span>Kamera w obszarze <span class="gl-dopisek">obraz transmisji = obszar, kamera w prawym dolnym rogu</span></span>
+      </label>
+      <div class="gl-pole" id="pole-pozycja">
         <span class="gl-pole__nazwa">Pozycja</span>
         <div class="gl-segment" id="pozycja" role="group" aria-label="Pozycja kamery">
           <button type="button" data-wartosc="lewo">Lewo</button>
@@ -57,11 +67,6 @@
           <button type="button" data-wartosc="L">L</button>
         </div>
       </div>
-      <label class="gl-przelacznik">
-        <input type="checkbox" id="kamera-wlaczona" role="switch">
-        <span class="gl-przelacznik__suwak" aria-hidden="true"></span>
-        <span>Kamera w kadrze</span>
-      </label>
       <p class="gl-maly" id="kadr-kamera"></p>
     </section>
 

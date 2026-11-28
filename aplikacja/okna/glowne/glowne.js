@@ -37,7 +37,8 @@ function odswiezPrzyciski() {
   $('wybierz-obszar').disabled = zajety;
   $('uruchom-obs').disabled = zajety;
   for (const b of document.querySelectorAll('.gl-segment button')) b.disabled = zajety;
-  $('kamera-wlaczona').disabled = zajety;
+  $('kamera-w-kadrze').disabled = zajety;
+  $('kamera-w-obszarze').disabled = zajety;
   $('transmituj').textContent = trwa.transmisja ? 'Transmisja trwa' : 'Transmituj na YouTube';
 }
 
@@ -50,14 +51,26 @@ function pokazKadr(w) {
     return;
   }
   const o = w.dane?.obszar;
-  $('kadr-obszar').textContent = o ? `${o.w} × ${o.h} od (${o.x}, ${o.y})` : '—';
-  const linie = w.linie ?? [];
-  $('kadr-tekst').textContent = linie.find((l) => l.startsWith('Tekst u kursanta')) ?? '';
-  $('kadr-kamera').textContent = linie.find((l) => l.startsWith('Kamera')) ?? '';
   const kam = w.kamera ?? {};
+  const wObszarze = kam.uklad === 'obszar';
+  const rozdz = w.dane?.kadr?.kadr;
+  $('kadr-obszar').textContent = o
+    ? `${o.w} × ${o.h} od (${o.x}, ${o.y})${wObszarze && rozdz ? ` → transmisja ${rozdz.W} × ${rozdz.H}` : ''}`
+    : '—';
+  const linie = w.linie ?? [];
+  const uwagi = (w.ostrzezenia ?? []).map((x) => `Uwaga: ${x}`);
+  $('kadr-tekst').textContent = [linie.find((l) => l.startsWith('Tekst u kursanta')) ?? '', ...uwagi].filter(Boolean).join(' ');
+  $('kadr-kamera').textContent = linie.find((l) => l.startsWith('Kamera')) ?? '';
+  // Dwa wykluczające się przełączniki = wybór układu; oba wyłączone = bez kamery (układ zostaje).
+  $('kamera-w-kadrze').checked = kam.wlaczona !== false && !wObszarze;
+  $('kamera-w-obszarze').checked = kam.wlaczona !== false && wObszarze;
+  // W układzie „obszar” kamera jest zawsze w prawym dolnym rogu i ma rozmiar S/M/L (bez „Cały pas”).
+  $('pole-pozycja').hidden = wObszarze;
+  for (const b of $('rozmiar').querySelectorAll('button')) {
+    b.hidden = wObszarze && b.dataset.wartosc === 'pas';
+    b.setAttribute('aria-pressed', String(b.dataset.wartosc === kam.rozmiar));
+  }
   for (const b of $('pozycja').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.wartosc === kam.pozycja));
-  for (const b of $('rozmiar').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.wartosc === kam.rozmiar));
-  $('kamera-wlaczona').checked = kam.wlaczona !== false;
 }
 
 async function odswiezKadr() {
@@ -100,11 +113,15 @@ for (const [id, klucz] of [['pozycja', 'pozycja'], ['rozmiar', 'rozmiar']]) {
     await odswiezKadr();
   });
 }
-$('kamera-wlaczona').addEventListener('change', async (e) => {
-  const wlaczona = /** @type {HTMLInputElement} */ (e.target).checked;
-  await wykonaj(wlaczona ? 'Włączam kamerę' : 'Wyłączam kamerę', () => wywolaj('kamera:ustaw', { wlaczona }));
-  await odswiezKadr();
-});
+// Włączenie jednego przełącznika wybiera układ (i włącza kamerę), wyłączenie włączonego wyłącza kamerę.
+for (const [id, uklad, opisUkladu] of [['kamera-w-kadrze', 'pas', 'kamera w kadrze (pas na dole)'], ['kamera-w-obszarze', 'obszar', 'kamera w obszarze']]) {
+  $(id).addEventListener('change', async (e) => {
+    const wlacz = /** @type {HTMLInputElement} */ (e.target).checked;
+    await wykonaj(wlacz ? `Układ: ${opisUkladu}` : 'Wyłączam kamerę',
+      () => wywolaj('kamera:ustaw', wlacz ? { uklad, wlaczona: true } : { wlaczona: false }));
+    await odswiezKadr();
+  });
+}
 
 const dialog = /** @type {HTMLDialogElement} */ ($('potwierdzenie'));
 $('transmituj').addEventListener('click', () => {

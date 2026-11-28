@@ -6,9 +6,9 @@
 
 import fs from 'node:fs';
 
-import { KADR, policzKadr } from './kadr.js';
+import { KADR, nazwaUkladu, policzKadr } from './kadr.js';
 import { BladObs, STATUS } from './obs.js';
-import { folderNagran, kameraZUstawien } from './ustawienia.js';
+import { folderNagran, kameraZUstawien, ukladZUstawien } from './ustawienia.js';
 import { BladLive } from './wynik.js';
 
 /** Nazwy w OBS. */
@@ -40,10 +40,18 @@ export const METODA_WGC = 2;
 /** Filtr zmniejszania kamery (wysoka jakość zamiast domyślnego skalowania elementu sceny). */
 export const PROBKOWANIE_KAMERY = 'lanczos';
 
-/** Obraz OBS: kadr 2560×1440 bez przeskalowania na wyjściu, 30 kl./s. */
+/** Obraz OBS układu „pas na dole”: kadr 2560×1440 bez przeskalowania na wyjściu, 30 kl./s. */
 export const WIDEO = Object.freeze({
   baseWidth: KADR.W, baseHeight: KADR.H, outputWidth: KADR.W, outputHeight: KADR.H, fpsNumerator: 30, fpsDenominator: 1,
 });
+
+/**
+ * Obraz OBS dla policzonego kadru: baza = wyjście = rozmiar kadru (pas: 2560×1440; obszar: w × h obszaru), 30 kl./s.
+ * @param {{kadr: {W: number, H: number}}} k wynik policzKadr
+ */
+export function wideoDlaKadru(k) {
+  return { baseWidth: k.kadr.W, baseHeight: k.kadr.H, outputWidth: k.kadr.W, outputHeight: k.kadr.H, fpsNumerator: 30, fpsDenominator: 1 };
+}
 
 /** Wyrównanie do lewego górnego rogu (OBS_ALIGN_LEFT | OBS_ALIGN_TOP). */
 const LEWY_GORNY = 5;
@@ -122,10 +130,11 @@ async function ustawFiltr(klient, sourceName, filterName, filterKind, filterSett
  * Ustawia kadr w OBS według ustawień: przycięcie i pozycja ekranu, tło, kamera.
  * @param {import('./obs.js').KlientObs} klient
  * @param {object} ustawienia z czytajUstawienia
- * @param {{czekaj?: (ms: number) => Promise<void>}} [o]
- * @returns {Promise<{kadr: ReturnType<typeof policzKadr>, monitor: {w: number, h: number}, obszar: object, ostrzezenia: string[]}>}
+ * @param {{czekaj?: (ms: number) => Promise<void>, poprzednie?: object|null}} [o] poprzednie = ustawienia sprzed polecenia
+ *   (`live obszar`): pozwalają odróżnić „to polecenie zmienia wymagany obraz” od niezgodności sprzed polecenia
+ * @returns {Promise<{kadr: ReturnType<typeof policzKadr>, monitor: {w: number, h: number}, obszar: object, ostrzezenia: string[], wideo: object|null}>}
  */
-export async function zastosujKadr(klient, ustawienia, { czekaj = pauza } = {}) {
+export async function zastosujKadr(klient, ustawienia, { czekaj = pauza, poprzednie = null } = {}) {
   const ostrzezenia = [];
   const idEkranu = await idElementu(klient, NAZWY.ekran);
   if (idEkranu === null) {
@@ -140,37 +149,152 @@ export async function zastosujKadr(klient, ustawienia, { czekaj = pauza } = {}) 
   const idKamery = await idElementu(klient, NAZWY.kamera);
   const kamera = kameraZUstawien(ustawienia);
   if (kamera && idKamery === null) ostrzezenia.push(`W scenie nie ma źródła „${NAZWY.kamera}” — kadr ustawiony bez kamery. Uruchom „live przygotuj”.`);
-  const kadr = policzKadr({ obszar, monitor, kamera: idKamery === null ? null : kamera });
+  const uklad = ukladZUstawien(ustawienia);
+  const kadr = policzKadr({ obszar, monitor, kamera: idKamery === null ? null : kamera, uklad });
+  ostrzezenia.push(...kadr.ostrzezenia);
 
-  await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idEkranu, sceneItemTransform: transformacjaEkranu(kadr) });
-
+  // Wszystko, co może się nie udać bez zmian w OBS (kolor tła, kadr), liczymy PRZED zmianą obrazu.
+  const kolorTla = kolorObs(ustawienia.kolorTla);
   const idTla = await idElementu(klient, NAZWY.tlo);
-  if (idTla !== null) {
-    await klient.zadanie('SetInputSettings', {
-      inputName: NAZWY.tlo,
-      inputSettings: { [POLA.tlo.kolor]: kolorObs(ustawienia.kolorTla), [POLA.tlo.szer]: KADR.W, [POLA.tlo.wys]: KADR.H },
-    });
-    await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idTla, sceneItemTransform: { ...TRANSFORMACJA_TLA } });
+  const oczekiwane = wideoDlaKadru(kadr);
+  const przed = await klient.zadanie('GetVideoSettings');
+  let wideo = null;
+
+  // Obraz OBS = rozmiar kadru. Zmienia się tylko przy zmianie układu albo (w układzie „obszar”) rozmiaru obszaru.
+  // OBS nie pozwala na to, gdy działa jakiekolwiek wyjście. Odmawiamy tylko wtedy, gdy to TO polecenie wymaga innego
+  // obrazu; niezgodność sprzed polecenia (np. układ zmieniony przy wyłączonym OBS) nie blokuje przesunięcia obszaru —
+  // dostaje ostrzeżenie.
+  if (!wideoZgodne(przed, oczekiwane)) {
+    const aktywne = await aktywneWyjscia(klient);
+    if (aktywne.length) {
+      const wymogPrzed = oczekiwanyObraz(poprzednie, monitor);
+      if (!(wymogPrzed && wideoZgodne(wymogPrzed, oczekiwane))) {
+        throw new BladLive('WYJSCIE_TRWA', `Trwa ${aktywne.join(' i ')} — ten kadr wymaga obrazu OBS ${opisWideo(oczekiwane)} (jest ${opisWideo(przed)}), a rozmiaru obrazu nie da się zmienić w trakcie.`, {
+          wskazowka: uklad === 'obszar'
+            ? 'W trakcie można przesunąć obszar albo zmienić kamerę, ale nie zmienić rozmiaru obszaru ani układu. Zrób to po zakończeniu.'
+            : 'Zmień układ po zakończeniu transmisji, nagrania, wirtualnej kamery i bufora powtórek.',
+        });
+      }
+      ostrzezenia.push(`Obraz OBS to ${opisWideo(przed)}, a układ „${nazwaUkladu(uklad)}” wymaga ${opisWideo(oczekiwane)}. W trakcie (${aktywne.join(', ')}) nie da się tego zmienić — po zakończeniu uruchom „live przygotuj”.`);
+    } else {
+      try {
+        await klient.zadanie('SetVideoSettings', { ...oczekiwane });
+      } catch (e) {
+        if (e instanceof BladObs && e.kod === 'ZADANIE_ODRZUCONE') {
+          throw new BladLive('WYJSCIE_TRWA', `OBS odmówił zmiany obrazu na ${opisWideo(oczekiwane)} — zwykle dlatego, że działa jakieś wyjście (transmisja, nagranie, wirtualna kamera albo bufor powtórek).`, {
+            wskazowka: 'Zatrzymaj w OBS wszystkie wyjścia (także wirtualną kamerę i bufor powtórek) i powtórz polecenie.',
+          });
+        }
+        throw e;
+      }
+      const po = await klient.zadanie('GetVideoSettings');
+      if (!wideoZgodne(po, oczekiwane)) {
+        await przywrocObraz(klient, przed);
+        throw new BladLive('ZLE_WIDEO', `OBS nie przyjął obrazu ${opisWideo(oczekiwane)} (jest: ${opisWideo(po)}).`, { wskazowka: 'Ustaw to w OBS: Ustawienia → Obraz (rozdzielczość bazowa i wyjściowa, 30 kl./s).' });
+      }
+      wideo = { przed, po };
+    }
   }
 
-  if (idKamery !== null) {
-    if (kadr.kamera) {
-      await ustawFiltr(klient, NAZWY.kamera, NAZWY.filtrSkali, RODZAJE.filtrSkali, {
-        [POLA.filtrSkali.rozdzielczosc]: `${kadr.kamera.w}x${kadr.kamera.h}`, [POLA.filtrSkali.probkowanie]: PROBKOWANIE_KAMERY,
+  try {
+    await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idEkranu, sceneItemTransform: transformacjaEkranu(kadr) });
+
+    if (idTla !== null) {
+      await klient.zadanie('SetInputSettings', {
+        inputName: NAZWY.tlo,
+        inputSettings: { [POLA.tlo.kolor]: kolorTla, [POLA.tlo.szer]: kadr.kadr.W, [POLA.tlo.wys]: kadr.kadr.H },
       });
-      await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idKamery, sceneItemTransform: transformacjaKamery(kadr.kamera) });
+      await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idTla, sceneItemTransform: { ...TRANSFORMACJA_TLA } });
     }
-    await klient.zadanie('SetSceneItemEnabled', { sceneName: NAZWY.scena, sceneItemId: idKamery, sceneItemEnabled: kadr.kamera !== null });
+
+    if (idKamery !== null) {
+      if (kadr.kamera) {
+        await ustawFiltr(klient, NAZWY.kamera, NAZWY.filtrSkali, RODZAJE.filtrSkali, {
+          [POLA.filtrSkali.rozdzielczosc]: `${kadr.kamera.w}x${kadr.kamera.h}`, [POLA.filtrSkali.probkowanie]: PROBKOWANIE_KAMERY,
+        });
+        await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idKamery, sceneItemTransform: transformacjaKamery(kadr.kamera) });
+      }
+      await klient.zadanie('SetSceneItemEnabled', { sceneName: NAZWY.scena, sceneItemId: idKamery, sceneItemEnabled: kadr.kamera !== null });
+    }
+  } catch (e) {
+    // Polecenie przywraca poprzednie ustawienia, więc obraz OBS też musi wrócić.
+    if (wideo) await przywrocObraz(klient, przed);
+    throw e;
   }
-  return { kadr, monitor, obszar, ostrzezenia };
+  return { kadr, monitor, obszar, ostrzezenia, wideo };
 }
 
-/** Czy obraz OBS ma ustawienia z WIDEO. */
-export function wideoZgodne(v) {
-  return Object.entries(WIDEO).every(([k, w]) => v[k] === w) || (
-    v.baseWidth === WIDEO.baseWidth && v.baseHeight === WIDEO.baseHeight && v.outputWidth === WIDEO.outputWidth && v.outputHeight === WIDEO.outputHeight
-    && v.fpsNumerator === 30 * v.fpsDenominator
-  );
+/** Przywraca poprzedni obraz OBS po nieudanym kroku (błąd przywracania nie zasłania pierwotnego). */
+async function przywrocObraz(klient, przed) {
+  const { baseWidth, baseHeight, outputWidth, outputHeight, fpsNumerator, fpsDenominator } = przed;
+  try { await klient.zadanie('SetVideoSettings', { baseWidth, baseHeight, outputWidth, outputHeight, fpsNumerator, fpsDenominator }); } catch { /* zostaje pierwotny błąd */ }
+}
+
+/** Oczekiwany obraz OBS dla ustawień i rozmiaru ekranu albo null, gdy kadru nie da się policzyć. */
+function oczekiwanyObraz(ustawienia, monitor) {
+  if (!ustawienia) return null;
+  try {
+    const obszar = ustawienia.obszar ?? { x: 0, y: 0, w: monitor.w, h: monitor.h };
+    return wideoDlaKadru(policzKadr({ obszar, monitor, kamera: null, uklad: ukladZUstawien(ustawienia) }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Wyjścia OBS, które blokują zmianę obrazu: transmisja, nagranie, wirtualna kamera, bufor powtórek. Wirtualna
+ * kamera i bufor powtórek mogą być niedostępne (OBS odmawia żądania) — liczymy je wtedy jako wyłączone.
+ * @returns {Promise<string[]>} nazwy działających wyjść po polsku
+ */
+export async function aktywneWyjscia(klient) {
+  const aktywne = [];
+  if ((await klient.zadanie('GetStreamStatus')).outputActive) aktywne.push('transmisja');
+  if ((await klient.zadanie('GetRecordStatus')).outputActive) aktywne.push('nagranie');
+  for (const [zadanie, nazwa] of [['GetVirtualCamStatus', 'wirtualna kamera'], ['GetReplayBufferStatus', 'bufor powtórek']]) {
+    try {
+      if ((await klient.zadanie(zadanie)).outputActive) aktywne.push(nazwa);
+    } catch (e) {
+      if (!(e instanceof BladObs && e.kod === 'ZADANIE_ODRZUCONE')) throw e;
+    }
+  }
+  return aktywne;
+}
+
+/**
+ * Czy obraz OBS zgadza się z zapisanym układem i obszarem (rozmiar ekranu `monitor`). Zwraca opis niezgodności
+ * albo null (także gdy kadru nie da się policzyć — niepasujący obszar zgłaszają inne kontrole).
+ */
+export function bladObrazu(wideo, ustawienia, monitor) {
+  const oczekiwane = oczekiwanyObraz(ustawienia, monitor);
+  if (!oczekiwane || wideoZgodne(wideo, oczekiwane)) return null;
+  return `Obraz OBS to ${opisWideo(wideo)}, a układ „${nazwaUkladu(ukladZUstawien(ustawienia))}” z zapisanym obszarem wymaga ${opisWideo(oczekiwane)}.`;
+}
+
+/**
+ * Kontrola samego obrazu (przed `live nagraj` i `live probka`): obraz i rozmiar ekranu odczytane z OBS (źródło
+ * „Ekran”, a gdy go nie ma — rozmiar z ustawień).
+ * @returns {Promise<string|null>} opis niezgodności albo null
+ */
+export async function kontrolaObrazu(klient, ustawienia) {
+  const wideo = await klient.zadanie('GetVideoSettings');
+  const lista = await klient.zadanieLubNull('GetSceneItemList', { sceneName: NAZWY.scena });
+  const t = lista?.sceneItems?.find((x) => x.sourceName === NAZWY.ekran)?.sceneItemTransform;
+  return bladObrazu(wideo, ustawienia, monitorZTransformacji(t, ustawienia));
+}
+
+/** Rozmiar ekranu z przekształcenia źródła „Ekran” albo z ustawień, gdy OBS go nie podał. */
+function monitorZTransformacji(t, ustawienia) {
+  return t?.sourceWidth > 0 && t?.sourceHeight > 0 ? { w: Math.round(t.sourceWidth), h: Math.round(t.sourceHeight) } : ustawienia.monitor;
+}
+
+/** Wskazówka przy niezgodnym obrazie (nagraj, probka). */
+export const WSKAZOWKA_OBRAZU = 'Uruchom „live przygotuj” (ustawi obraz OBS według zapisanego układu i obszaru) albo przełącz układ z powrotem („live obszar --uklad pas|obszar”).';
+
+/** Czy obraz OBS ma oczekiwany rozmiar bazowy i wyjściowy oraz 30 kl./s (domyślnie: WIDEO, układ „pas”). */
+export function wideoZgodne(v, oczekiwane = WIDEO) {
+  return v.baseWidth === oczekiwane.baseWidth && v.baseHeight === oczekiwane.baseHeight
+    && v.outputWidth === oczekiwane.outputWidth && v.outputHeight === oczekiwane.outputHeight
+    && v.fpsDenominator > 0 && v.fpsNumerator === 30 * v.fpsDenominator;
 }
 
 /** Opis obrazu OBS: „2560×1440, wyjście 2560×1440, 30 kl./s”. */
@@ -236,14 +360,7 @@ export async function przygotujScene(klient, ustawienia, s, { czekaj = pauza } =
     });
   }
 
-  // 1. Obraz 2560×1440, 30 kl./s
-  const wideo = await klient.zadanie('GetVideoSettings');
-  if (!wideoZgodne(wideo)) {
-    await klient.zadanie('SetVideoSettings', { ...WIDEO });
-    const po = await klient.zadanie('GetVideoSettings');
-    if (!wideoZgodne(po)) throw new BladLive('ZLE_WIDEO', `OBS nie przyjął obrazu 2560×1440 przy 30 kl./s (jest: ${opisWideo(po)}).`, { wskazowka: 'Ustaw to w OBS: Ustawienia → Obraz.' });
-    zmiany.push(`obraz OBS: ${opisWideo(wideo)} → ${opisWideo(po)}`);
-  }
+  // 1. Obraz OBS (2560×1440 albo rozmiar obszaru, 30 kl./s) ustawia krok 7 razem z kadrem.
 
   // 2. Scena
   const sceny = await klient.zadanie('GetSceneList');
@@ -335,6 +452,7 @@ export async function przygotujScene(klient, ustawienia, s, { czekaj = pauza } =
   // 7. Kadr
   const k = await zastosujKadr(klient, ustawienia, { czekaj });
   ostrzezenia.push(...k.ostrzezenia);
+  if (k.wideo) zmiany.push(`obraz OBS: ${opisWideo(k.wideo.przed)} → ${opisWideo(k.wideo.po)}`);
 
   // 8. Blokada elementów, żeby nie przesunąć ich myszą w podglądzie OBS
   const { sceneItems } = await klient.zadanie('GetSceneItemList', { sceneName: NAZWY.scena });
@@ -405,7 +523,7 @@ export async function kontrolaPrzedStartem(klient, ustawienia, { czekaj = pauza,
   const ostrzezenia = [];
 
   const wideo = await klient.zadanie('GetVideoSettings');
-  if (!wideoZgodne(wideo)) bledy.push(`Obraz OBS to ${opisWideo(wideo)}, a ma być 2560×1440 przy 30 kl./s. Uruchom „live przygotuj”.`);
+  const uklad = ukladZUstawien(ustawienia);
 
   const sceny = await klient.zadanie('GetSceneList');
   if (sceny.currentProgramSceneName !== NAZWY.scena) bledy.push(`Na wizji jest scena „${sceny.currentProgramSceneName ?? '—'}”, a nie „${NAZWY.scena}”. Uruchom „live przygotuj”.`);
@@ -414,6 +532,8 @@ export async function kontrolaPrzedStartem(klient, ustawienia, { czekaj = pauza,
   const lista = await klient.zadanieLubNull('GetSceneItemList', { sceneName: NAZWY.scena });
   const elementy = lista?.sceneItems ?? [];
   const ekran = elementy.find((x) => x.sourceName === NAZWY.ekran);
+  const obraz = bladObrazu(wideo, ustawienia, monitorZTransformacji(ekran?.sceneItemTransform, ustawienia));
+  if (obraz) bledy.push(`${obraz} Uruchom „live przygotuj”.`);
   if (!ekran) {
     bledy.push(`W scenie „${NAZWY.scena}” nie ma źródła „${NAZWY.ekran}”. Uruchom „live przygotuj”.`);
   } else if (!ekran.sceneItemEnabled) {
@@ -426,7 +546,7 @@ export async function kontrolaPrzedStartem(klient, ustawienia, { czekaj = pauza,
       try {
         const monitor = { w: Math.round(t.sourceWidth), h: Math.round(t.sourceHeight) };
         const obszar = ustawienia.obszar ?? { x: 0, y: 0, w: monitor.w, h: monitor.h };
-        const oczekiwana = transformacjaEkranu(policzKadr({ obszar, monitor, kamera: null }));
+        const oczekiwana = transformacjaEkranu(policzKadr({ obszar, monitor, kamera: null, uklad }));
         const rozne = ['positionX', 'positionY', 'cropLeft', 'cropTop', 'cropRight', 'cropBottom', 'scaleX', 'scaleY']
           .filter((p) => Math.abs(Number(t[p]) - oczekiwana[p]) > 1e-6);
         if (rozne.length) bledy.push('Kadr w OBS różni się od zapisanego obszaru (ktoś przesunął albo przyciął ekran). Uruchom „live przygotuj”, żeby przywrócić kadr.');

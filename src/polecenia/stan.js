@@ -1,10 +1,10 @@
 // live stan — czy OBS działa i odpowiada, co nadaje i nagrywa, bitrate, zgubione klatki, strażnik.
 
-import { opisKadru, policzKadr } from '../kadr.js';
+import { nazwaUkladu, opisKadru, policzKadr } from '../kadr.js';
 import { zObs } from '../polaczenie.js';
-import { NAZWY, opisWideo, wideoZgodne } from '../scena.js';
+import { NAZWY, opisWideo, wideoDlaKadru, wideoZgodne } from '../scena.js';
 import { stanStraznika } from '../straznik.js';
-import { czytajUstawienia, kameraZUstawien } from '../ustawienia.js';
+import { czytajUstawienia, kameraZUstawien, ukladZUstawien } from '../ustawienia.js';
 import { czasTekst, liczba, rozmiarTekst } from '../wynik.js';
 
 export const opis = {
@@ -42,7 +42,6 @@ export async function wykonaj(_arg, k) {
     const ostrzezenia = [];
     linie.push(`Profil: ${profil.currentProfileName}; kolekcja scen: ${kolekcja.currentSceneCollectionName}; scena na wizji: ${sceny.currentProgramSceneName ?? '—'}.`);
     linie.push(`Obraz: ${opisWideo(wideo)}.`);
-    if (!wideoZgodne(wideo)) ostrzezenia.push('Obraz OBS nie jest ustawiony na 2560×1440 przy 30 kl./s. Uruchom „live przygotuj”.');
     if (sceny.currentProgramSceneName !== NAZWY.scena) ostrzezenia.push(`Na wizji nie ma sceny „${NAZWY.scena}”. Uruchom „live przygotuj”.`);
 
     if (transmisja.outputActive) {
@@ -65,8 +64,11 @@ export async function wykonaj(_arg, k) {
     try {
       const monitor = ustawienia.monitor;
       const obszar = ustawienia.obszar ?? { x: 0, y: 0, w: monitor.w, h: monitor.h };
-      const kadr = policzKadr({ obszar, monitor, kamera: kameraZUstawien(ustawienia) });
-      linie.push(`Zapisany obszar: ${obszar.w}×${obszar.h} od punktu (${obszar.x}, ${obszar.y}). ${opisKadru(kadr)[1]}`);
+      const uklad = ukladZUstawien(ustawienia);
+      const kadr = policzKadr({ obszar, monitor, kamera: kameraZUstawien(ustawienia), uklad });
+      linie.push(`Zapisany obszar: ${obszar.w}×${obszar.h} od punktu (${obszar.x}, ${obszar.y}), układ „${nazwaUkladu(uklad)}”. ${opisKadru(kadr)[1]}`);
+      const oczekiwane = wideoDlaKadru(kadr);
+      if (!wideoZgodne(wideo, oczekiwane)) ostrzezenia.push(`Obraz OBS (${opisWideo(wideo)}) nie zgadza się z układem „${nazwaUkladu(uklad)}”: ma być ${opisWideo(oczekiwane)}. Uruchom „live przygotuj”.`);
     } catch (e) {
       ostrzezenia.push(`Zapisany obszar jest niepoprawny: ${e.message}`);
     }

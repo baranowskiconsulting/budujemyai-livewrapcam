@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 
-import { KAMERA_DOMYSLNA } from './kadr.js';
+import { KAMERA_DOMYSLNA, ROZMIAR_W_OBSZARZE_DOMYSLNY, UKLAD_DOMYSLNY, UKLADY } from './kadr.js';
 
 /** Folder repo. */
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,6 +55,10 @@ export const USTAWIENIA_DOMYSLNE = Object.freeze({
   /** Kamera w pasie: rozmiar 'pas' | 'S' | 'M' | 'L', pozycja 'prawo' | 'srodek' | 'lewo'. */
   kamera: { ...KAMERA_DOMYSLNA },
   kameraWlaczona: true,
+  /** Układ kadru: 'pas' (pas na dole, kadr 2560×1440) albo 'obszar' (obraz = obszar, kamera w jego prawym dolnym rogu). */
+  uklad: UKLAD_DOMYSLNY,
+  /** Kamera w układzie 'obszar': rozmiar 'S' | 'M' | 'L'. */
+  kameraObszar: { rozmiar: ROZMIAR_W_OBSZARZE_DOMYSLNY },
   /** Ostatni rozmiar monitora odczytany z OBS (zapas, gdy OBS nie poda rozmiaru źródła). */
   monitor: { w: 2560, h: 1080 },
   /** Fragmenty nazw urządzeń. Mikrofon: BRIO, ale nie „Mikrofon NVIDIA Broadcast” (jego źródłem jest Stereomix). */
@@ -116,9 +120,21 @@ export function czytajJson(plik) {
   try { return JSON.parse(fs.readFileSync(plik, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; }
 }
 
-/** Kamera z ustawień; null, gdy wyłączona. */
+/** Układ kadru z ustawień ('pas' albo 'obszar'). */
+export function ukladZUstawien(ustawienia) {
+  return UKLADY.includes(ustawienia.uklad) ? ustawienia.uklad : UKLAD_DOMYSLNY;
+}
+
+/**
+ * Kamera z ustawień dla bieżącego układu; null, gdy wyłączona. Układ 'pas': `kamera` (rozmiar i pozycja w pasie);
+ * układ 'obszar': `kameraObszar` (tylko rozmiar S/M/L, zawsze prawy dolny róg) — oba zapamiętane osobno, więc zmiana
+ * w jednym układzie nie rusza drugiego.
+ */
 export function kameraZUstawien(ustawienia) {
   if (!ustawienia.kameraWlaczona) return null;
+  if (ukladZUstawien(ustawienia) === 'obszar') {
+    return { rozmiar: ustawienia.kameraObszar?.rozmiar ?? ROZMIAR_W_OBSZARZE_DOMYSLNY, pozycja: 'prawo' };
+  }
   return { ...KAMERA_DOMYSLNA, ...(ustawienia.kamera ?? {}) };
 }
 

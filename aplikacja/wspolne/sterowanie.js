@@ -6,11 +6,11 @@ import { spawn as spawnSystemowy } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { POZYCJE, ROZMIARY } from '../../src/kadr.js';
+import { POZYCJE, ROZMIARY, UKLADY } from '../../src/kadr.js';
 import { uruchom } from '../../src/live.js';
 import { obszarZLocalCam } from '../../src/polecenia/obszar.js';
 import { LIMIT_PLAKIETKI_MS } from '../../src/straznik.js';
-import { czytajUstawienia, kameraZUstawien } from '../../src/ustawienia.js';
+import { czytajUstawienia, kameraZUstawien, ukladZUstawien } from '../../src/ustawienia.js';
 
 /** Po ilu sekundach bez znaku życia plakietki strażnik uruchomiony przez aplikację kończy transmisję i nagranie. */
 export const LIMIT_PLAKIETKI_S = LIMIT_PLAKIETKI_MS / 1000;
@@ -76,11 +76,15 @@ export async function ustawObszar(k, o) {
 }
 
 /**
- * Kamera tym samym kodem co `live obszar --kamera/--pozycja/--bez-kamery/--z-kamera`.
- * @param {{pozycja?: string, rozmiar?: string, wlaczona?: boolean}} d
+ * Układ i kamera tym samym kodem co `live obszar --uklad/--kamera/--pozycja/--bez-kamery/--z-kamera`.
+ * @param {{uklad?: string, pozycja?: string, rozmiar?: string, wlaczona?: boolean}} d
  */
 export async function ustawKamere(k, d = {}) {
   const argv = ['obszar'];
+  if (d.uklad !== undefined) {
+    if (!UKLADY.includes(d.uklad)) return zleArgumenty(`Nieznany układ: ${d.uklad}.`);
+    argv.push('--uklad', d.uklad);
+  }
   if (d.pozycja !== undefined) {
     if (!POZYCJE.includes(d.pozycja)) return zleArgumenty(`Nieznane położenie kamery: ${d.pozycja}.`);
     argv.push('--pozycja', d.pozycja);
@@ -97,11 +101,23 @@ export async function ustawKamere(k, d = {}) {
   return live(k, ...argv);
 }
 
-/** Obecny kadr (`live obszar` bez argumentów) i ustawienia kamery do przycisków okna głównego. */
+/**
+ * Obecny kadr (`live obszar` bez argumentów) i ustawienia kamery do przycisków okna głównego: układ, rozmiar kamery
+ * w tym układzie, pozycja (tylko układ „pas”), czy kamera jest włączona.
+ */
 export async function obecnyKadr(k) {
   const w = await live(k, 'obszar');
   const u = czytajUstawienia(k.s.ustawienia);
-  return { ...w, kamera: { ...(u.kamera ?? {}), wlaczona: u.kameraWlaczona !== false } };
+  const uklad = ukladZUstawien(u);
+  return {
+    ...w,
+    kamera: {
+      uklad,
+      rozmiar: uklad === 'obszar' ? u.kameraObszar?.rozmiar ?? 'M' : u.kamera?.rozmiar,
+      pozycja: u.kamera?.pozycja,
+      wlaczona: u.kameraWlaczona !== false,
+    },
+  };
 }
 
 /**
@@ -120,6 +136,7 @@ export function daneWyboruObszaru(k, monitor) {
     obecny: u.obszar ?? { x: 0, y: 0, w: monitor.w, h: monitor.h },
     localcam,
     localcamBlad,
+    uklad: ukladZUstawien(u),
     kamera: kameraZUstawien(u),
   };
 }

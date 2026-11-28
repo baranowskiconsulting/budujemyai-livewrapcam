@@ -1,6 +1,6 @@
 # Narzędzie `live` — instrukcja
 
-`live` steruje OBS Studio 33 (wersja przenośna w `C:\OBS-BudujemyAI\`) przez wbudowane sterowanie zdalne (obs-websocket 5). Składa wybrany obszar ekranu i kamerę w kadr **2560×1440 przy 30 kl./s**, zaczyna i kończy transmisję na YouTube oraz nagranie lokalne.
+`live` steruje OBS Studio 33 (wersja przenośna w `C:\OBS-BudujemyAI\`) przez wbudowane sterowanie zdalne (obs-websocket 5). Składa wybrany obszar ekranu i kamerę w kadr **2560×1440 przy 30 kl./s** z kamerą w pasie na dole (układ „pas”, domyślny) albo w obraz o rozmiarze obszaru z kamerą w jego rogu (układ „obszar”), zaczyna i kończy transmisję na YouTube oraz nagranie lokalne.
 
 - Uruchamianie: `C:\dev\budujemyai-live\bin\live <polecenie>` (Git Bash) albo `bin\live.cmd <polecenie>` (cmd, PowerShell).
 - Opis polecenia: `live <polecenie> --pomoc`. Lista poleceń: `live`.
@@ -58,7 +58,7 @@ Gdy OBS odpowiada: wersja, profil, kolekcja, scena na wizji, obraz; transmisja (
 
 Tworzy albo poprawia scenę „Szkolenie”. Można uruchamiać wielokrotnie — zmienia tylko to, co odbiega, i wypisuje zmiany. W trakcie transmisji lub nagrania odmawia (wtedy używaj `live obszar`).
 
-- obraz OBS: 2560×1440, wyjście 2560×1440, 30 kl./s;
+- obraz OBS (baza = wyjście, bez przeskalowania, 30 kl./s): 2560×1440 w układzie „pas”, rozmiar obszaru w układzie „obszar”;
 - źródła od spodu: **Tło** (jednolity kolor, cały kadr), **Ekran** (przechwytywanie monitora metodą WGC, z kursorem; monitor główny z listy OBS), **Kamera** (urządzenie z „NVIDIA Broadcast” w nazwie, zmniejszane filtrem Lanczos do rozmiaru kamery w kadrze), **Mikrofon** (urządzenie z „BRIO” w nazwie, nigdy „NVIDIA Broadcast”);
 - kadr według zapisanego obszaru i ustawień kamery; elementy zablokowane przed przypadkowym przesunięciem w podglądzie;
 - dźwięk: tylko mikrofon. Dźwięk pulpitu i inne wejścia globalne oraz dźwięk z kamery — wyciszone;
@@ -67,7 +67,13 @@ Tworzy albo poprawia scenę „Szkolenie”. Można uruchamiać wielokrotnie —
 
 ### `live obszar`
 
-Kadr ma jeden układ (decyzja Daniela przy STOP 0, 2026-11-25): **pas na dole**. Obszar ekranu leży u góry kadru 2560×1440, wyśrodkowany w poziomie, zawsze **piksel w piksel** (1:1) na całkowitych współrzędnych — nigdy ucięty i nigdy powiększony. Obszar wychodzący poza monitor albo większy niż kadr jest odrzucany z wyjaśnieniem. Kamera leży w pasie pod obszarem i niczego nie zasłania.
+Dwa układy (`--uklad pas|obszar`, zapisywany w ustawieniach). W obu obszar jest zawsze **piksel w piksel** (1:1) na całkowitych współrzędnych — nigdy ucięty i nigdy powiększony.
+
+- **`pas` — pas na dole** (domyślny, decyzja Daniela przy STOP 0, 2026-11-25). Obszar ekranu leży u góry kadru 2560×1440, wyśrodkowany w poziomie. Obszar wychodzący poza monitor albo większy niż kadr jest odrzucany z wyjaśnieniem. Kamera leży w pasie pod obszarem i niczego nie zasłania.
+- **`obszar` — kamera w obszarze** (decyzja Daniela 2026-11-28). Obszar jest **całym obrazem** transmisji i nagrania: obraz OBS bazowy i wyjściowy = rozmiar obszaru (np. 1920×1080), 30 kl./s, bez skalowania; ekran od (0, 0). Kamera nakładana w **prawym dolnym rogu** obszaru: S/M/L = 1/5, 1/4, 1/3 wysokości obszaru (domyślnie M), szerokość = parzysta(wysokość × 16/9), margines od dołu i prawej = parzysta(0,03 × wysokość obszaru), promień rogu jak w układzie „pas”. Obszar musi leżeć na monitorze, mieć parzyste boki (koder) i co najmniej 320×180, a kamera co najmniej 90 px wysokości (inaczej `OBSZAR_ZA_MALY` / `KAMERA_ZA_MALA`); obszar mniejszy niż 1280×720 albo nie 16:9 daje **ostrzeżenie** (YouTube doda czarne pasy), nie blokadę. Przykład: 1920×1080, M → kamera 480×270 od (1408, 778).
+- Rozmiar kamery każdy układ pamięta osobno (`kamera` i `kameraObszar` w `runtime\ustawienia.json`): `--kamera` zmienia rozmiar w układzie, który obowiązuje po poleceniu. `--pozycja` i `--kamera pas` są tylko w układzie „pas”.
+- Zmiana układu albo (w układzie „obszar”) rozmiaru obszaru zmienia rozmiar obrazu OBS (`SetVideoSettings`). OBS na to nie pozwala, gdy działa transmisja, nagranie, wirtualna kamera albo bufor powtórek, więc polecenie wtedy **odmawia** (`WYJSCIE_TRWA`) i niczego nie zmienia. W trakcie wolno przesunąć obszar tego samego rozmiaru i zmienić kamerę. Gdy obraz OBS nie zgadzał się z układem już przed poleceniem (np. układ zmieniony przy wyłączonym OBS), przesunięcie i kamera przechodzą z ostrzeżeniem — obraz poprawi `live przygotuj` po zakończeniu. Wszystko, co da się policzyć, jest sprawdzane przed zmianą obrazu; gdy późniejszy krok się nie uda, obraz OBS wraca do poprzedniego.
+- Skala tekstu u kursanta w układzie „obszar” liczy się względem rozdzielczości transmisji: obszar 1920×1080 → 100% na laptopie 1920×1080, 133% na monitorze 2560×1440 (odtwarzacz powiększa obraz); cały monitor 2560×1080 → 75% / 100%.
 
 Obszar:
 - `live obszar` — pokazuje zapisany kadr.
@@ -110,7 +116,7 @@ Nagrywa lokalnie krótką próbkę (domyślnie 30 s, `--sekundy 2–600`) kodere
 Zaczyna transmisję na YouTube.
 
 - **Bez `--potwierdzam` odmawia** (kod 2), zanim połączy się z OBS. Powód: transmisja z YouTube rusza sama, gdy OBS zacznie nadawać, i może być publiczna. Flaga znaczy: „w YouTube Studio jest zaplanowana transmisja z dedykowanym kluczem i właściwą widocznością (próby: Prywatna)”.
-- Przed startem kontrola. Start odmawia, gdy: obraz nie jest 2560×1440@30, na wizji nie ma sceny „Szkolenie”, kadr w OBS różni się od zapisanego obszaru, ekran nie daje obrazu, mikrofon to nie BRIO albo jest wyciszony albo przez 1,5 s nie daje sygnału, któreś wejście globalne (np. dźwięk pulpitu) nie jest wyciszone. Brak obrazu z kamery to tylko ostrzeżenie.
+- Przed startem kontrola. Start odmawia, gdy: obraz OBS nie zgadza się z układem i zapisanym obszarem (2560×1440@30 w układzie „pas”, rozmiar obszaru @30 w układzie „obszar”), na wizji nie ma sceny „Szkolenie”, kadr w OBS różni się od zapisanego obszaru, ekran nie daje obrazu, mikrofon to nie BRIO albo jest wyciszony albo przez 1,5 s nie daje sygnału, któreś wejście globalne (np. dźwięk pulpitu) nie jest wyciszone. Brak obrazu z kamery to tylko ostrzeżenie.
 - Przed transmisją uruchamia **strażnika** (osobny proces). `--limit-godzin` zmienia jego limit (domyślnie 4 h).
 - `--nagrywaj` — jednocześnie nagranie lokalne. Nagranie trwa dalej, gdy sieć zerwie transmisję.
 
@@ -120,7 +126,7 @@ Kończy transmisję i nagranie zaczęte razem z nią (`--nagrywaj`). Nagranie za
 
 ### `live nagraj` / `live nagraj-stop`
 
-Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` też uruchamia strażnika (`--limit-godzin`). `live nagraj-stop` kończy nagranie i podaje ścieżkę pliku; transmisji nie rusza.
+Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` (i `live probka`) najpierw sprawdza, czy obraz OBS zgadza się z zapisanym układem i obszarem — inaczej odmawia (`ZLY_OBRAZ`, wskazówka: `live przygotuj`). `live nagraj` też uruchamia strażnika (`--limit-godzin`). `live nagraj-stop` kończy nagranie i podaje ścieżkę pliku; transmisji nie rusza.
 
 ## Strażnik
 
@@ -157,7 +163,8 @@ Mała aplikacja (Electron 45.3.2) w folderze `aplikacja\`. Każdy przycisk woła
 | **Uruchom OBS** (tylko przy „OBS nie działa”) | otwiera `C:\OBS-BudujemyAI\Uruchom OBS BudujemyAI.cmd` przez `explorer.exe` (jak dwuklik) | — |
 | **Wybierz obszar** | okno na cały ekran (niżej) | `live obszar --x --y --szer --wys` |
 | **Podgląd kadru** | okno z obrazem kadru z OBS; „Odśwież” (F5) pobiera nowy, „Piksel w piksel” pokazuje 2560×1440 bez zmniejszania | `live zrzut runtime\podglad-kadru.png --nadpisz` |
-| Kamera: Pozycja, Rozmiar, „Kamera w kadrze” | lewo/środek/prawo; cały pas/S/M/L; wyłącz/włącz | `live obszar --pozycja …`, `--kamera …`, `--bez-kamery` / `--z-kamera` |
+| Przełączniki „Kamera w kadrze” i „Kamera w obszarze” | wykluczają się — włączenie jednego wybiera układ („pas” albo „obszar”) i włącza kamerę; wyłączenie włączonego wyłącza kamerę (układ zostaje) | `live obszar --uklad pas\|obszar --z-kamera`, `--bez-kamery` |
+| Kamera: Pozycja, Rozmiar | lewo/środek/prawo (tylko układ „pas”); cały pas/S/M/L, w układzie „obszar” tylko S/M/L | `live obszar --pozycja …`, `--kamera …` |
 | **Transmituj na YouTube** | okno potwierdzenia: „Transmisja na YouTube ruszy od razu. Czy w YouTube Studio jest zaplanowana transmisja z Twoim dedykowanym kluczem i właściwą widocznością (próby: Prywatna)?”, pole „Nagrywaj jednocześnie” (zaznaczone), „Tak, zaczynam” / „Anuluj” (domyślnie zaznaczone jest Anuluj) | `live start --potwierdzam [--nagrywaj]`; odmowy kontroli przed startem pokazuje pod przyciskami |
 | **Nagraj (bez YouTube)** | nagranie lokalne | `live nagraj` |
 | **Stop** (dwa kliknięcia) | kończy wszystko, co trwa: transmisję i nagranie, także nagranie zaczęte osobno | `live stop`, potem `live nagraj-stop` |
@@ -166,7 +173,7 @@ Czynności idą jedna po drugiej (Stop kliknięty w trakcie startu czeka na jego
 
 ### Wybór obszaru
 
-Wzorowany na oknie LocalCam: gotowe obszary (zapisany, **ostatni z LocalCam**, cały ekran, bez paska zadań, lewa i prawa 1920×1080), przeciąganie myszą w **dowolnych proporcjach** (obszar trafia do kadru piksel w piksel, więc 16:9 nie jest potrzebne; **Shift** trzyma 16:9), boki parzyste, przesuwanie zaznaczenia i narożniki, strzałki (z Shift co 20 px), **Enter** albo dwuklik — przyjmij, **Esc** — anuluj. Na żywo pokazuje wymiary, proporcje, skalę tekstu u kursanta (75% laptop 1920×1080, 100% monitor 2560×1440) i kadr z rachunku `src\kadr.js`: położenie obszaru, pas, kamerę. Obszar, który nie zmieści się w 2560×1440 piksel w piksel razem z pasem na kamerę, jest czerwony i nie da się go przyjąć — z tym samym wyjaśnieniem co w `live obszar`. Gdy polecenie odmówi (np. OBS zna inny rozmiar ekranu), okno pokazuje powód i zostaje otwarte.
+Wzorowany na oknie LocalCam: gotowe obszary (zapisany, **ostatni z LocalCam**, cały ekran, bez paska zadań, lewa i prawa 1920×1080), przeciąganie myszą w **dowolnych proporcjach** (obszar trafia do kadru piksel w piksel, więc 16:9 nie jest potrzebne; **Shift** trzyma 16:9), boki parzyste, przesuwanie zaznaczenia i narożniki, strzałki (z Shift co 20 px), **Enter** albo dwuklik — przyjmij, **Esc** — anuluj. Na żywo pokazuje wymiary, proporcje, skalę tekstu u kursanta (75% laptop 1920×1080, 100% monitor 2560×1440) i kadr z rachunku `src\kadr.js`: położenie obszaru, pas, kamerę. Obszar, który nie zmieści się w 2560×1440 piksel w piksel razem z pasem na kamerę, jest czerwony i nie da się go przyjąć — z tym samym wyjaśnieniem co w `live obszar`. Gdy polecenie odmówi (np. OBS zna inny rozmiar ekranu), okno pokazuje powód i zostaje otwarte. W układzie „obszar” etykieta pokazuje rozdzielczość transmisji (= obszar) i skalę tekstu dla niej, a ostrzeżenia (mniej niż 1280×720, nie 16:9) są żółte i nie blokują.
 
 ### Plakietka
 
@@ -214,7 +221,8 @@ Nazwy poniżej pochodzą ze źródeł OBS 33.0.3 i obs-websocket 5.7.6 (sprawdzo
 - [ ] `GetInputPropertiesListPropertyItems` dla `monitor_id`, `video_device_id`, `device_id`: postać `itemName` i `itemValue`, oznaczenie monitora głównego w `itemName` (szukam „Primary”/„główny”).
 - [ ] `GetSpecialInputs` i wyciszanie „Dźwięk pulpitu” / „Mikrofon/AUX”: w kolekcji z `live instaluj` tych wejść nie powinno być wcale.
 - [ ] `InputVolumeMeters`: trzecia liczba kanału (szczyt przed suwakiem) rośnie przy mówieniu; próg ciszy 0,0001 (−80 dB).
-- [ ] `GetSourceScreenshot` sceny bez `imageWidth` daje PNG 2560×1440.
+- [ ] `GetSourceScreenshot` sceny bez `imageWidth` daje PNG 2560×1440 (w układzie „obszar” — rozmiar obszaru).
+- [ ] Układ „obszar”: `SetVideoSettings` z `baseWidth/baseHeight/outputWidth/outputHeight` = obszar zmienia w OBS 33 obie rozdzielczości (Ustawienia → Obraz); koder NVENC HEVC i nagrywanie przyjmują rozmiary nie 16:9 (np. 2552×1000, 2560×1080); YouTube przyjmuje taki obraz (czarne pasy u widza).
 - [ ] `SetVideoSettings` przy pierwszym `live przygotuj` (OBS odmawia, gdy wideo jest aktywne).
 - [ ] `GetStreamStatus.outputReconnecting` przy zerwanej sieci (strażnik, 120 s).
 - [ ] `StopRecord` zwraca `outputPath`; `GetRecordDirectory`/`SetRecordDirectory` w trybie prostym.

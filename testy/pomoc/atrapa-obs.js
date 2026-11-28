@@ -66,6 +66,10 @@ export function stanPoczatkowy() {
     rozmiary: { monitor_capture: { w: 2560, h: 1080 }, dshow_input: { w: 2560, h: 1440 }, color_source_v3: { w: 2560, h: 1440 } },
     specjalne: { desktop1: 'Dźwięk pulpitu', desktop2: null, mic1: 'Mikrofon/AUX', mic2: null, mic3: null, mic4: null },
     transmisja: { aktywna: false, laczyPonownie: false, startMs: 0, bajty: 0, klatki: 0, zgubione: 0 },
+    /** Wirtualna kamera (true = działa). */
+    wirtualnaKamera: false,
+    /** Bufor powtórek: null = niedostępny (OBS odmawia GetReplayBufferStatus), false/true = wyłączony/działa. */
+    buforPowtorek: null,
     nagranie: { aktywne: false, startMs: 0, bajty: 0, sciezka: null },
     folderNagran: 'C:\\Users\\atrapa\\Videos',
     /** Poziomy mikrofonu wysyłane w zdarzeniu InputVolumeMeters: nazwa wejścia → szczyt 0..1. */
@@ -328,7 +332,7 @@ const dodajElement = (a, sceneName, sourceName, enabled = true) => {
   return e;
 };
 
-const wyjscieZajete = (a) => a.stan.transmisja.aktywna || a.stan.nagranie.aktywne;
+const wyjscieZajete = (a) => a.stan.transmisja.aktywna || a.stan.nagranie.aktywne || a.stan.wirtualnaKamera || a.stan.buforPowtorek === true;
 
 /** @type {Record<string, (a: AtrapaObs, d: any) => any>} */
 const OBSLUGA = {
@@ -339,6 +343,12 @@ const OBSLUGA = {
   SetVideoSettings: (a, d) => {
     if (wyjscieZajete(a)) throw new Odmowa(500, 'Video settings cannot be changed while an output is active.');
     for (const k of ['baseWidth', 'baseHeight', 'outputWidth', 'outputHeight', 'fpsNumerator', 'fpsDenominator']) if (d[k] !== undefined) a.stan.wideo[k] = d[k];
+  },
+
+  GetVirtualCamStatus: (a) => ({ outputActive: a.stan.wirtualnaKamera }),
+  GetReplayBufferStatus: (a) => {
+    if (a.stan.buforPowtorek === null) throw new Odmowa(604, 'Replay buffer is not available.');
+    return { outputActive: a.stan.buforPowtorek };
   },
 
   GetProfileList: (a) => ({ currentProfileName: a.stan.profil, profiles: [a.stan.profil] }),

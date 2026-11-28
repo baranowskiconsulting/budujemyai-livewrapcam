@@ -18,7 +18,13 @@ const doCss = (v) => v / dpr;
 const dane = await wywolaj('obszar:dane');
 const monitor = dane.ok ? dane.monitor : { w: Math.round(window.innerWidth * dpr), h: Math.round(window.innerHeight * dpr) };
 const kamera = dane.ok ? dane.kamera : {};
+/** Układ: 'pas' (kadr 2560×1440, kamera w pasie) albo 'obszar' (obraz transmisji = obszar, kamera w rogu). */
+const uklad = dane.ok && dane.uklad === 'obszar' ? 'obszar' : 'pas';
 const wa = G.obszarRoboczy(monitor);
+if (uklad === 'obszar') {
+  $('podtytul').textContent = 'Układ „kamera w obszarze”: obszar jest całym obrazem transmisji, kamera w jego prawym dolnym rogu.';
+  $('kadr-etykieta').textContent = 'Obraz transmisji';
+}
 const presety = G.presety(monitor, { obecny: dane.obecny ?? null, localcam: dane.localcam ?? null });
 const takieSame = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 const wykryjPreset = (r) => presety.find((p) => takieSame(p, r))?.id ?? null;
@@ -29,7 +35,7 @@ let preset = wykryjPreset(zazn);
 let tryb = null;
 let ostatniPunkt = null;
 let shift = false;
-let ocena = G.ocenObszar(zazn, monitor, kamera);
+let ocena = G.ocenObszar(zazn, monitor, kamera, uklad);
 
 if (!dane.localcam && dane.localcamBlad) {
   $('localcam-uwaga').hidden = false;
@@ -71,7 +77,7 @@ function siegaPaskaZadan(r) {
 }
 
 function rysuj() {
-  ocena = G.ocenObszar(zazn, monitor, kamera);
+  ocena = G.ocenObszar(zazn, monitor, kamera, uklad);
   Object.assign(elZazn.style, { left: `${doCss(zazn.x)}px`, top: `${doCss(zazn.y)}px`, width: `${doCss(zazn.w)}px`, height: `${doCss(zazn.h)}px` });
   elZazn.classList.toggle('ob-zaznaczenie--zly', !ocena.ok);
   const etykieta = $('rozmiar');
@@ -79,10 +85,15 @@ function rysuj() {
   etykieta.classList.toggle('ob-rozmiar--zly', !ocena.ok);
   $('wymiary').textContent = G.opisRozmiaru(zazn);
   $('proporcje').textContent = ocena.ok ? G.opisProporcji(zazn) : 'nie mieści się';
-  $('tekst-kursanta').textContent = `tekst u kursanta: ${ocena.tekst.laptop} laptop · ${ocena.tekst.monitor} monitor 1440p`;
+  etykieta.classList.toggle('ob-rozmiar--uwaga', ocena.ok && ocena.ostrzezenia.length > 0);
+  $('tekst-kursanta').textContent = uklad === 'obszar'
+    ? `transmisja ${ocena.rozdzielczosc.W} × ${ocena.rozdzielczosc.H} · tekst u kursanta: ${ocena.tekst.laptop} laptop · ${ocena.tekst.monitor} monitor 1440p`
+    : `tekst u kursanta: ${ocena.tekst.laptop} laptop · ${ocena.tekst.monitor} monitor 1440p`;
 
   const linie = ocena.ok ? ocena.linie : [ocena.komunikat];
-  $('kadr-linie').replaceChildren(...linie.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
+  const elementy = linie.map((l) => Object.assign(document.createElement('li'), { textContent: l }));
+  for (const o of ocena.ostrzezenia) elementy.push(Object.assign(document.createElement('li'), { className: 'ob-kadr__uwaga', textContent: `Uwaga: ${o}` }));
+  $('kadr-linie').replaceChildren(...elementy);
 
   const siega = siegaPaskaZadan(zazn);
   $('znacznik-paska').hidden = !siega;

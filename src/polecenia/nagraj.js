@@ -1,6 +1,7 @@
 // live nagraj — zaczyna nagranie lokalne w OBS, bez YouTube. Strażnik pilnuje limitu czasu tak jak przy transmisji.
 
 import { czekajAz, zObs } from '../polaczenie.js';
+import { kontrolaObrazu, WSKAZOWKA_OBRAZU } from '../scena.js';
 import { odmowaStraznika } from '../straznik.js';
 import { czytajUstawienia } from '../ustawienia.js';
 import { BladLive } from '../wynik.js';
@@ -20,6 +21,9 @@ export async function wykonaj(arg, k) {
     if ((await klient.zadanie('GetRecordStatus')).outputActive) {
       return { ok: true, komunikat: 'Nagranie już trwa.', wskazowka: 'Koniec nagrania: „live nagraj-stop”.', dane: { nagranie: true, rozpoczete: false } };
     }
+    // Obraz OBS musi pasować do zapisanego układu (np. układ zmieniony przy wyłączonym OBS) — inaczej nagranie miałoby zły rozmiar.
+    const obraz = await kontrolaObrazu(klient, ustawienia);
+    if (obraz) throw new BladLive('ZLY_OBRAZ', `Nie zaczynam nagrania: ${obraz}`, { wskazowka: WSKAZOWKA_OBRAZU });
     const straznik = await k.uruchomStraznika({ limitMin: limitGodzin * 60 });
     if (straznik.czuwa === false) return odmowaStraznika(straznik);
     await klient.zadanie('StartRecord');

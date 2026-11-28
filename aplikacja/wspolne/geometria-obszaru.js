@@ -1,17 +1,19 @@
 // aplikacja/wspolne/geometria-obszaru.js — geometria okna wyboru obszaru (wzorzec: LocalCam aplikacja/okna/obszar/
 // geometria.js i wspolne/obszar.js, skopiowane i dostosowane) oraz ocena obszaru TYM SAMYM rachunkiem co `live obszar`
-// (policzKadr z src/kadr.js: obszar piksel w piksel w kadrze 2560×1440 z pasem na kamerę).
+// (policzKadr z src/kadr.js: układ „pas” — obszar piksel w piksel w kadrze 2560×1440 z pasem na kamerę; układ „obszar” —
+// obraz transmisji = obszar, kamera w jego rogu).
 //
 // Różnice względem LocalCam:
 // - domyślnie DOWOLNE proporcje (obszar trafia do kadru 1:1, więc 16:9 nie jest potrzebne), Shift = dokładnie 16:9;
 // - boki parzyste (krok 2 px) zamiast 8 px — kadr nie wymaga więcej, a parzysta szerokość leży w kadrze dokładnie
 //   pośrodku;
-// - obszar musi zmieścić się w kadrze razem z pasem na kamerę — inaczej okno pokazuje powód z rachunku kadru.
+// - układ „pas”: obszar musi zmieścić się w kadrze razem z pasem na kamerę — inaczej okno pokazuje powód z rachunku
+//   kadru; układ „obszar”: rozdzielczość wynikowa = obszar, ostrzeżenia (mały, nie 16:9) nie blokują.
 //
 // Moduł izomorficzny (bez node:* i electron): używa go strona okna (app://live/aplikacja/wspolne/…) i testy.
 // Wszystkie prostokąty w pikselach FIZYCZNYCH ekranu.
 
-import { BladKadru, opisKadru, policzKadr, skaleTekstu, procent } from '../../src/kadr.js';
+import { BladKadru, KADR, opisKadru, policzKadr, skaleTekstu, procent } from '../../src/kadr.js';
 
 /** Najmniejszy obszar (jak w LocalCam). */
 export const MIN_W = 320;
@@ -151,26 +153,31 @@ export function opisProporcji(r) {
 }
 
 /**
- * Ocena obszaru rachunkiem kadru (ten sam co `live obszar`): czy obszar zmieści się w kadrze 2560×1440 piksel
- * w piksel razem z pasem na kamerę; wymiary w kadrze i skala tekstu u kursanta.
+ * Ocena obszaru rachunkiem kadru (ten sam co `live obszar`). Układ „pas”: czy obszar zmieści się w kadrze 2560×1440
+ * piksel w piksel razem z pasem na kamerę. Układ „obszar”: obraz transmisji = obszar (rozdzielczość wynikowa),
+ * kamera w rogu; ostrzeżenia (mniej niż 1280×720, nie 16:9) nie blokują. Do tego skala tekstu u kursanta.
  * @param {Prostokat} obszar
  * @param {Monitor} monitor
  * @param {{rozmiar?: string, pozycja?: string}|null} kamera null = kamera wyłączona
- * @returns {{ok: true, kadr: ReturnType<typeof policzKadr>, linie: string[], tekst: {laptop: string, monitor: string}}
- *   | {ok: false, kod: string, komunikat: string, tekst: {laptop: string, monitor: string}}}
+ * @param {'pas'|'obszar'} [uklad]
+ * @returns {{ok: true, kadr: ReturnType<typeof policzKadr>, linie: string[], ostrzezenia: string[],
+ *   rozdzielczosc: {W: number, H: number}, tekst: {laptop: string, monitor: string}}
+ *   | {ok: false, kod: string, komunikat: string, ostrzezenia: string[], rozdzielczosc: {W: number, H: number}, tekst: {laptop: string, monitor: string}}}
  */
-export function ocenObszar(obszar, monitor, kamera) {
-  const s = skaleTekstu();
+export function ocenObszar(obszar, monitor, kamera, uklad = 'pas') {
+  const rozdzielczosc = uklad === 'obszar' ? { W: obszar.w, H: obszar.h } : { ...KADR };
+  const s = skaleTekstu(rozdzielczosc);
   const tekst = { laptop: procent(s.laptop), monitor: procent(s.monitor) };
+  const baza = { ostrzezenia: [], rozdzielczosc, tekst };
   if (!czyMinimalny(obszar)) {
-    return { ok: false, kod: 'ZA_MALY', komunikat: `Obszar musi mieć co najmniej ${MIN_W} × ${MIN_H} px.`, tekst };
+    return { ok: false, kod: 'ZA_MALY', komunikat: `Obszar musi mieć co najmniej ${MIN_W} × ${MIN_H} px.`, ...baza };
   }
   try {
-    const kadr = policzKadr({ obszar, monitor: { w: monitor.w, h: monitor.h }, kamera });
-    return { ok: true, kadr, linie: opisKadru(kadr), tekst };
+    const kadr = policzKadr({ obszar, monitor: { w: monitor.w, h: monitor.h }, kamera, uklad });
+    return { ok: true, kadr, linie: opisKadru(kadr), ...baza, ostrzezenia: kadr.ostrzezenia };
   } catch (e) {
     if (!(e instanceof BladKadru)) throw e;
-    return { ok: false, kod: e.kod, komunikat: e.message, tekst };
+    return { ok: false, kod: e.kod, komunikat: e.message, ...baza };
   }
 }
 

@@ -370,6 +370,7 @@ test('stop zostawia nagranie zaczęte osobno („live nagraj”)', async (t) => 
 test('nagraj i nagraj-stop: nagranie lokalne bez YouTube, ze strażnikiem', async (t) => {
   const atrapa = await zAtrapa(t);
   const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj'); // obraz OBS zgodny z układem (nagraj i probka to sprawdzają)
   const w = await live(k, 'nagraj');
   assert.equal(w.ok, true, JSON.stringify(w));
   assert.equal(atrapa.stan.nagranie.aktywne, true);
@@ -386,6 +387,7 @@ test('nagraj i nagraj-stop: nagranie lokalne bez YouTube, ze strażnikiem', asyn
 test('probka: krótkie nagranie lokalne, potem stop; ostrzega, gdy nagranie ma własną jakość', async (t) => {
   const atrapa = await zAtrapa(t);
   const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj'); // obraz OBS zgodny z układem (nagraj i probka to sprawdzają)
   const w = await live(k, 'probka', '--sekundy', '2');
   assert.equal(w.ok, true, JSON.stringify(w));
   assert.deepEqual(w.ostrzezenia, []);

@@ -87,7 +87,7 @@ test('ustawKamere: pozycja, rozmiar, wyłącz i włącz — przez „live obszar
   const wyl = await S.ustawKamere(k, { wlaczona: false });
   assert.ok(wyl.linie.includes('Kamera: wyłączona.'));
   let kadr = await S.obecnyKadr(k);
-  assert.deepEqual(kadr.kamera, { rozmiar: 'S', pozycja: 'srodek', wlaczona: false });
+  assert.deepEqual(kadr.kamera, { uklad: 'pas', rozmiar: 'S', pozycja: 'srodek', wlaczona: false });
   assert.equal((await S.ustawKamere(k, { wlaczona: true })).ok, true);
   kadr = await S.obecnyKadr(k);
   assert.equal(kadr.kamera.wlaczona, true);

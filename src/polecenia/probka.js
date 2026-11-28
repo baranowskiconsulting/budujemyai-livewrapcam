@@ -1,6 +1,8 @@
 // live probka — krótkie nagranie lokalne tym samym koderem co transmisja, do oceny ostrości bez YouTube.
 
 import { czekajAz, zObs } from '../polaczenie.js';
+import { kontrolaObrazu, WSKAZOWKA_OBRAZU } from '../scena.js';
+import { czytajUstawienia } from '../ustawienia.js';
 import { BladLive } from '../wynik.js';
 
 export const opis = {
@@ -34,6 +36,8 @@ export async function wykonaj(arg, k) {
     if ((await klient.zadanie('GetRecordStatus')).outputActive) {
       throw new BladLive('NAGRANIE_TRWA', 'Nagranie już trwa — próbka by je przerwała.', { wskazowka: 'Zakończ nagranie („live nagraj-stop”) i powtórz.' });
     }
+    const obraz = await kontrolaObrazu(klient, czytajUstawienia(k.s.ustawienia));
+    if (obraz) throw new BladLive('ZLY_OBRAZ', `Nie nagrywam próbki: ${obraz}`, { wskazowka: WSKAZOWKA_OBRAZU });
     const ostrzezenia = [];
     const oKoderze = await ostrzezenieOKoderze(klient);
     if (oKoderze) ostrzezenia.push(oKoderze);

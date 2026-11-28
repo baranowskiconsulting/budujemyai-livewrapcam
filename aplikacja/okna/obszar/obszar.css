@@ -108,3 +108,6 @@ body.ob--ruch .ob-trojpodzial { opacity: 1; }
 .ob-blad { margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: var(--czerwony-tlo); border: 1px solid rgba(248, 113, 113, 0.5); color: #fecaca; font-size: 12px; line-height: 1.4; }
 .ob-stopka { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linia); }
 .przycisk--glowny kbd { color: #04121a; background: rgba(4, 18, 26, 0.12); border-color: rgba(4, 18, 26, 0.3); }
+.ob-kadr__linie .ob-kadr__uwaga { color: #fcd34d; }
+.ob-rozmiar--uwaga { border-color: rgba(251, 191, 36, 0.6); }
+.ob-rozmiar--uwaga .ob-rozmiar__proporcje { color: #fde68a; background: var(--zolty-tlo); }
