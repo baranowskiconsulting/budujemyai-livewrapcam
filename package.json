@@ -1,7 +1,7 @@
 {
   "name": "budujemyai-live",
   "version": "0.1.0",
-  "description": "BudujemyAI Live — narzędzie `live` i aplikacja „Transmisja na żywo” do sterowania OBS Studio (obs-websocket 5): kadr 2560×1440, transmisja szkoleń na YouTube i nagranie lokalne. Autor: Daniel Baranowski, BudujemyAI.",
+  "description": "BudujemyAI Live — nakładka na OBS Studio do szkoleń na YouTube: aplikacja „Transmisja na żywo” i narzędzie live (obs-websocket 5); obszar ekranu piksel w piksel, kamera w kadrze, transmisja i nagranie. https://localcam.pl",
   "type": "module",
   "private": true,
   "main": "aplikacja/glowny/index.js",

@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BudujemyAI Live</title>
+<meta name="description" content="Jak wdrożyć nakładkę na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, kamera w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
+<meta property="og:title" content="BudujemyAI Live">
+<meta property="og:description" content="Jak wdrożyć nakładkę na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, kamera w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://localcam.pl/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161d28'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23dfe6f0' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23d4322c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Odpowiednik szkieletu, który claude.ai dodaje przy publikacji */
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; font-size: 14px; font-family: system-ui, sans-serif; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+</style>
+<style>
+/* Układ: pulpit realizatora — wąska kolumna tekstu, makiety kadru i panelu jako „monitory”, proces jako taśma kroków z czerwoną lampką ON AIR */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #e8ecf2;
+  --fg: #141a24;
+  --muted: #5a6475;
+  --line: #d4dae4;
+  --steel: #2f5d8a;
+  --steel-soft: #dfe9f4;
+  --tally: #d4322c;
+  --tally-soft: #fbe5e3;
+  --ok: #1d7a4a;
+  --ok-soft: #dff2e7;
+  --warn: #9a6200;
+  --warn-soft: #fbefd6;
+  --screen: #1a2230;
+  --screen-2: #2a3446;
+  --screen-fg: #dfe6f0;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141c; --surface: #161d28; --surface-2: #1d2634; --fg: #e4e9f1; --muted: #9aa5b6; --line: #2a3446;
+    --steel: #7fb0e0; --steel-soft: #1b2c40; --tally: #ff5a52; --tally-soft: #3a1c1c; --ok: #5fcf93; --ok-soft: #15301f;
+    --warn: #f0b955; --warn-soft: #3a2d12; --screen: #0a0e14; --screen-2: #222c3c; --screen-fg: #dfe6f0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141c; --surface: #161d28; --surface-2: #1d2634; --fg: #e4e9f1; --muted: #9aa5b6; --line: #2a3446;
+  --steel: #7fb0e0; --steel-soft: #1b2c40; --tally: #ff5a52; --tally-soft: #3a1c1c; --ok: #5fcf93; --ok-soft: #15301f;
+  --warn: #f0b955; --warn-soft: #3a2d12; --screen: #0a0e14; --screen-2: #222c3c; --screen-fg: #dfe6f0; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 72px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.4rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--steel); }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--steel); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--steel); outline-offset: 2px; }
+section { display: grid; gap: 28px; }
+.sec-head { display: grid; gap: 10px; max-width: 70ch; }
+
+/* HERO */
+.hero { padding-top: 48px; display: grid; gap: 36px; grid-template-columns: 1.05fr 1fr; align-items: center; }
+.hero-text { display: grid; gap: 20px; min-width: 0; }
+.onair { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tally); font-weight: 600; }
+.lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--tally); box-shadow: 0 0 0 4px var(--tally-soft); animation: puls 1.6s ease-in-out infinite; }
+@keyframes puls { 50% { box-shadow: 0 0 0 7px var(--tally-soft); } }
+@media (prefers-reduced-motion: reduce) { .lamp { animation: none; } }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); }
+
+/* MONITOR / KADR */
+.monitor { background: var(--screen); border-radius: 12px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.monitor-bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 0.72rem; color: var(--screen-fg); opacity: 0.85; gap: 8px; flex-wrap: wrap; }
+.frame { position: relative; aspect-ratio: 16 / 9; width: 100%; max-width: 100%; border-radius: 6px; overflow: hidden; background: #1c1c1c; }
+.desk { position: absolute; background: #24272e; display: grid; grid-template-columns: 18% 1fr; }
+.desk .side { background: #1b1d22; border-right: 1px solid #30343c; padding: 6% 8%; display: grid; align-content: start; gap: 7%; }
+.desk .side i { display: block; height: 4px; border-radius: 2px; background: #3a3f49; }
+.desk .main { padding: 5% 6%; display: grid; align-content: start; gap: 4%; }
+.desk .main i { display: block; height: 5px; border-radius: 2px; background: #4a505c; }
+.desk .main i.hl { background: #5b86b5; width: 45%; }
+.desk .main i.s { width: 70%; } .desk .main i.m { width: 85%; } .desk .main i.l { width: 92%; }
+.cam { position: absolute; border-radius: 6%; overflow: hidden; background: linear-gradient(180deg, #4a5466, #2a303b); }
+.cam::before { content: ""; position: absolute; left: 50%; top: 22%; width: 26%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #9aa6b8; }
+.cam::after { content: ""; position: absolute; left: 50%; bottom: -30%; width: 70%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #7d899c; }
+.cam .rec { position: absolute; left: 6%; top: 8%; width: 7%; aspect-ratio: 1; border-radius: 50%; background: var(--tally); z-index: 1; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+/* KARTY KORZYŚCI */
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card .k { font-family: var(--font-mono); font-size: 0.75rem; color: var(--steel); letter-spacing: 0.08em; text-transform: uppercase; }
+.card p { color: var(--muted); font-size: 0.95rem; }
+
+/* UKŁADY */
+.layouts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.layout { display: grid; gap: 12px; min-width: 0; }
+.layout h3 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.layout h3 .mono { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+.layout ul { margin: 0; padding-left: 1.1em; color: var(--muted); font-size: 0.95rem; display: grid; gap: 4px; }
+
+/* TABELA */
+.table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 0.93rem; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; background: var(--surface-2); }
+tr:last-child td { border-bottom: 0; }
+tr.ours td { background: var(--steel-soft); font-weight: 500; }
+.pill { display: inline-block; font-family: var(--font-mono); font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--tally-soft); color: var(--tally); }
+
+/* WYMAGANIA */
+.req { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.req div { padding: 14px 18px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; min-width: 0; }
+.req div:nth-child(odd) { border-right: 1px solid var(--line); }
+.req div:nth-last-child(-n+2) { border-bottom: 0; }
+.req b { font-weight: 600; }
+.req span { color: var(--muted); font-size: 0.92rem; }
+
+/* KROKI */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: krok; }
+.step { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 20px; counter-increment: krok; }
+.step .num { display: grid; justify-items: center; grid-template-rows: auto 1fr; }
+.step .num::before { content: counter(krok); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 2px solid var(--steel); color: var(--steel); font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; }
+.step .num::after { content: ""; width: 2px; background: var(--line); margin-top: 6px; }
+.step:last-child .num::after { display: none; }
+.step.live .num::before { border-color: var(--tally); color: var(--tally); }
+.step .body { padding-bottom: 40px; display: grid; gap: 12px; min-width: 0; }
+.step .who { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.step .who b { color: var(--steel); font-weight: 600; }
+.clicks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.9rem; }
+.clicks .btn { display: inline-block; padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); font-weight: 500; }
+.clicks .arr { color: var(--muted); }
+.note { border-radius: 8px; padding: 12px 14px; font-size: 0.92rem; display: grid; gap: 4px; }
+.note.tip { background: var(--steel-soft); }
+.note.warn { background: var(--warn-soft); }
+.note.stop { background: var(--tally-soft); }
+.note b { font-weight: 600; }
+.settings { display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.92rem; }
+.settings div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.settings div:last-child { border-bottom: 0; }
+.settings span:first-child { color: var(--muted); }
+.settings span:last-child { font-weight: 600; text-align: right; }
+
+/* PROMPT */
+.prompt { background: var(--screen); color: var(--screen-fg); border-radius: 10px; overflow: hidden; }
+.prompt-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--screen-2); font-family: var(--font-mono); font-size: 0.75rem; gap: 8px; }
+.prompt pre { margin: 0; padding: 16px; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+.copy { font: inherit; font-size: 0.78rem; padding: 4px 10px; border-radius: 6px; border: 1px solid #4b5870; background: transparent; color: var(--screen-fg); cursor: pointer; }
+.copy:hover { background: #33405a; }
+
+/* PANEL APLIKACJI */
+.app-row { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+.panel { background: #171c25; color: #e2e8f1; border-radius: 12px; padding: 16px; display: grid; gap: 12px; font-size: 0.85rem; border: 1px solid #2b3445; }
+.panel .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.panel .st { display: flex; align-items: center; gap: 8px; }
+.panel .st i { width: 8px; height: 8px; border-radius: 50%; background: #4ccb86; }
+.panel .muted { color: #93a0b4; }
+.panel .b { background: #232b38; border: 1px solid #36415a; border-radius: 7px; padding: 8px 10px; text-align: center; position: relative; }
+.panel .b.pri { background: #c8322d; border-color: #c8322d; color: #fff; font-weight: 600; }
+.panel .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.panel .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.panel .seg span { background: #232b38; border-radius: 5px; padding: 4px; text-align: center; border: 1px solid #36415a; }
+.panel .seg span.on { background: #2f5d8a; border-color: #2f5d8a; }
+.panel .sw { display: flex; align-items: center; gap: 8px; }
+.panel .sw i { width: 28px; height: 16px; border-radius: 9px; background: #36415a; position: relative; flex: none; }
+.panel .sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #93a0b4; }
+.panel .sw.on i { background: #2f5d8a; }
+.panel .sw.on i::after { left: 14px; background: #fff; }
+.mark { position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%; background: #f0b955; color: #1a1205; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
+.badge { display: inline-flex; align-items: center; gap: 10px; background: #171c25; color: #e2e8f1; border-radius: 9px; padding: 8px 12px; font-size: 0.82rem; border: 1px solid #2b3445; flex-wrap: wrap; }
+.badge .on { color: #ff6a62; font-weight: 700; font-family: var(--font-mono); letter-spacing: 0.08em; display: inline-flex; align-items: center; gap: 6px; }
+.badge .on::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff6a62; }
+.badge .mini { background: #232b38; border: 1px solid #36415a; border-radius: 5px; padding: 2px 8px; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: lg; }
+.legend li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; counter-increment: lg; }
+.legend li::before { content: counter(lg); width: 24px; height: 24px; border-radius: 50%; background: #f0b955; color: #1a1205; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; display: grid; place-items: center; margin-top: 2px; }
+.legend b { font-weight: 600; }
+.legend p { color: var(--muted); font-size: 0.93rem; }
+
+/* CHECKLIST */
+.checklist { display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.checklist label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: start; }
+.checklist label:last-of-type { border-bottom: 0; }
+.checklist input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--ok); }
+.checklist input:checked + span { color: var(--muted); text-decoration: line-through; }
+.check-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); }
+.reset { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+
+/* FAQ */
+.faq { display: grid; gap: 10px; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0 18px; }
+summary { cursor: pointer; padding: 14px 0; font-weight: 600; list-style-position: outside; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .a { padding: 12px 0 16px; color: var(--muted); display: grid; gap: 8px; font-size: 0.95rem; }
+
+/* WYNIKI */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 4px; }
+.stat b { font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 0.85rem; }
+.quote { border-left: 3px solid var(--tally); padding: 4px 0 4px 16px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
+footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 20px; }
+
+@media (max-width: 860px) {
+  .hero, .app-row, .layouts { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .grid-3, .req { grid-template-columns: 1fr; }
+  .req div:nth-child(odd) { border-right: 0; }
+  .req div:nth-last-child(2) { border-bottom: 1px solid var(--line); }
+  .step { grid-template-columns: 44px minmax(0, 1fr); gap: 0 12px; }
+  .step .num::before { width: 36px; height: 36px; font-size: 1rem; }
+  .app-row { gap: 20px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-text">
+      <span class="onair"><span class="lamp" aria-hidden="true"></span>BudujemyAI Live · nakładka na OBS</span>
+      <h1>Szkolenie na żywo z ostrym ekranem i Tobą w kadrze</h1>
+      <p class="lead">Mała aplikacja na pulpit, która steruje darmowym OBS-em: zaznaczasz kawałek ekranu, wybierasz, gdzie ma być Twoja kamera, i jednym przyciskiem nadajesz na YouTube. Tekst trafia do widzów piksel w piksel, a całe szkolenie od razu nagrywa się na dysk.</p>
+      <div class="facts">
+        <span class="chip">YouTube 1080p / 1440p</span>
+        <span class="chip">NVENC HEVC · 30 kl./s</span>
+        <span class="chip">transmisja + nagranie</span>
+        <span class="chip">sterowanie z Claude</span>
+      </div>
+    </div>
+    <figure class="monitor" style="margin:0">
+      <div class="monitor-bar"><span>PROGRAM · 1920×1080</span><span style="color:#ff6a62">● NA ŻYWO</span></div>
+      <div class="frame" aria-label="Kadr transmisji: ekran z kamerą w prawym dolnym rogu">
+        <div class="desk" style="inset:0">
+          <div class="side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="main"><i class="hl"></i><i class="l"></i><i class="m"></i><i class="l"></i><i class="s"></i><i class="m"></i><i class="l"></i></div>
+        </div>
+        <div class="cam" style="width:25%;aspect-ratio:16/9;right:1.7%;bottom:3%"><span class="rec"></span></div>
+      </div>
+      <div class="monitor-bar"><span>obszar ekranu piksel w piksel</span><span>kamera M · prawy dół</span></div>
+    </figure>
+  </header>
+
+  <!-- CO TO DAJE -->
+  <section aria-labelledby="h-korzysci">
+    <div class="sec-head">
+      <span class="eyebrow">Co to jest</span>
+      <h2 id="h-korzysci">Studio transmisji, które obsługujesz trzema kliknięciami</h2>
+      <p class="lead">OBS to profesjonalny, darmowy program do transmisji, ale ma setki ustawień. Ta nakładka ustawia go raz dobrze, a potem zostawia Ci tylko to, czego używasz w trakcie szkolenia.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card"><span class="k">Ostrość</span><h3>Tekst bez rozmycia</h3><p>Wybrany obszar ekranu trafia do transmisji bez skalowania. Kursant widzi kod, tabele i drobny tekst tak, jak Ty na monitorze.</p></div>
+      <div class="card"><span class="k">Kamera</span><h3>Ty w kadrze, nie obok</h3><p>Kamera jest wtopiona w obraz: w pasie pod ekranem albo w prawym dolnym rogu. Widz nie musi niczego ustawiać.</p></div>
+      <div class="card"><span class="k">Nagranie</span><h3>Gotowy materiał po szkoleniu</h3><p>Jednocześnie z transmisją nagrywa się plik na dysku, w tej samej jakości. Działa dalej, nawet gdy internet na chwilę padnie.</p></div>
+      <div class="card"><span class="k">Bezpieczeństwo</span><h3>Nic nie pójdzie publicznie przez pomyłkę</h3><p>Start wymaga potwierdzenia zaplanowanej transmisji. Strażnik sam kończy nadawanie po 4 godzinach albo gdy aplikacja zniknie.</p></div>
+      <div class="card"><span class="k">Lekkość</span><h3>Komputer tego nie czuje</h3><p>Obraz koduje karta graficzna. W teście procesor był zajęty w ok. 1%, bez ani jednej zgubionej klatki.</p></div>
+      <div class="card"><span class="k">AI</span><h3>Ustawia i pilnuje Twój asystent</h3><p>Claude (albo inny agent AI) instaluje, konfiguruje i sprawdza OBS poleceniami. Ty mówisz „pokaż kadr” albo „ustaw większą kamerę”.</p></div>
+    </div>
+  </section>
+
+  <!-- UKŁADY -->
+  <section aria-labelledby="h-uklady">
+    <div class="sec-head">
+      <span class="eyebrow">Dwa układy kadru</span>
+      <h2 id="h-uklady">Wybierasz przełącznikiem w aplikacji</h2>
+    </div>
+    <div class="layouts">
+      <div class="layout">
+        <figure class="monitor" style="margin:0">
+          <div class="monitor-bar"><span>KAMERA W KADRZE</span><span>2560×1440</span></div>
+          <div class="frame" style="background:#1c1c1c">
+            <div class="desk" style="left:0;right:0;top:0;height:69%"><div class="side"><i></i><i></i><i></i><i></i></div><div class="main"><i class="hl"></i><i class="l"></i><i class="m"></i><i class="s"></i><i class="l"></i></div></div>
+            <div class="cam" style="height:26%;aspect-ratio:16/9;right:1.3%;bottom:2.1%"><span class="rec"></span></div>
+          </div>
+        </figure>
+        <h3>Pas na dole <span class="mono">obraz 2560×1440 (1440p)</span></h3>
+        <ul>
+          <li>Ekran u góry, kamera w pasie pod spodem. Kamera niczego nie zasłania.</li>
+          <li>Dobre do szerokiego monitora: obszar 2560×1080 + pas 360 px to dokładnie 1440p.</li>
+          <li>Kamera po prawej, pośrodku albo po lewej, rozmiar od S do całego pasa.</li>
+        </ul>
+      </div>
+      <div class="layout">
+        <figure class="monitor" style="margin:0">
+          <div class="monitor-bar"><span>KAMERA W OBSZARZE</span><span>= rozmiar obszaru</span></div>
+          <div class="frame">
+            <div class="desk" style="inset:0"><div class="side"><i></i><i></i><i></i><i></i><i></i></div><div class="main"><i class="hl"></i><i class="l"></i><i class="m"></i><i class="s"></i><i class="l"></i><i class="m"></i></div></div>
+            <div class="cam" style="width:25%;aspect-ratio:16/9;right:1.7%;bottom:3%"><span class="rec"></span></div>
+          </div>
+        </figure>
+        <h3>Kamera w rogu <span class="mono">obraz = obszar, np. 1920×1080</span></h3>
+        <ul>
+          <li>Zaznaczony obszar staje się całym obrazem, kamera leży w prawym dolnym rogu.</li>
+          <li>Zaznacz obszar 16:9 (np. 1920×1080), wtedy YouTube nie doda czarnych pasów.</li>
+          <li>Rozmiar kamery S, M albo L: 1/5, 1/4 albo 1/3 wysokości obszaru.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PORÓWNANIE -->
+  <section aria-labelledby="h-porownanie">
+    <div class="sec-head">
+      <span class="eyebrow">Dlaczego nie Meet albo Zoom</span>
+      <h2 id="h-porownanie">Co widzi kursant w różnych narzędziach</h2>
+    </div>
+    <div class="table-box">
+      <table>
+        <thead><tr><th>Droga</th><th>Ekran u kursanta</th><th>Ty na ekranie</th><th>Ilu kursantów</th><th>Rozmowa głosem</th></tr></thead>
+        <tbody>
+          <tr class="ours"><td>OBS + ta aplikacja → YouTube</td><td><span class="pill ok">1080p–1440p, piksel w piksel</span></td><td>w kadrze, na dole albo w rogu</td><td>bez limitu</td><td><span class="pill warn">czat, kilka s opóźnienia</span></td></tr>
+          <tr><td>Google Meet, udostępnianie okna</td><td><span class="pill warn">do ok. 1080p, zmienne</span></td><td>osobny kafelek obok</td><td>duża grupa</td><td><span class="pill ok">tak</span></td></tr>
+          <tr><td>Zoom, układy prezentera</td><td><span class="pill ok">rozdzielczość monitora</span></td><td>na ekranie, ale nie w nagraniu</td><td>do 100 (Pro)</td><td><span class="pill ok">tak</span></td></tr>
+          <tr><td>Wirtualna kamera OBS w Meet/Zoom</td><td><span class="pill bad">ok. 720p, rozmyty tekst</span></td><td>w kadrze</td><td>zależnie od narzędzia</td><td><span class="pill ok">tak</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Na zwykłe spotkania z rozmową Meet z udostępnianiem okna wystarczy. Na szkolenie, w którym liczy się czytelny ekran, lepszy jest YouTube.</p>
+  </section>
+
+  <!-- WYMAGANIA -->
+  <section aria-labelledby="h-wymagania">
+    <div class="sec-head">
+      <span class="eyebrow">Zanim zaczniesz</span>
+      <h2 id="h-wymagania">Czego potrzebujesz</h2>
+    </div>
+    <div class="req">
+      <div><b>Windows 10 lub 11</b><span>Aplikacja i polecenia są przygotowane pod Windows.</span></div>
+      <div><b>Karta graficzna NVIDIA</b><span>Koduje obraz (NVENC HEVC), więc procesor jest wolny. Testowane na RTX 5060 Ti.</span></div>
+      <div><b>Kamera i mikrofon</b><span>Dowolne. U nas: kamera przez NVIDIA Broadcast i mikrofon w kamerze BRIO.</span></div>
+      <div><b>Łącze ok. 20 Mb/s wysyłania</b><span>Transmisja zużywa 10–15 Mb/s. Liczy się wysyłanie, nie pobieranie.</span></div>
+      <div><b>Kanał YouTube z transmisjami</b><span>Weryfikacja numerem telefonu; pierwsze włączenie trwa do 24 godzin.</span></div>
+      <div><b>Asystent AI z dostępem do plików</b><span>Np. Claude Code. Instaluje, konfiguruje i sprawdza OBS za Ciebie.</span></div>
+    </div>
+  </section>
+
+  <!-- WDROŻENIE -->
+  <section aria-labelledby="h-wdrozenie">
+    <div class="sec-head">
+      <span class="eyebrow">Wdrożenie krok po kroku</span>
+      <h2 id="h-wdrozenie">Od zera do pierwszej transmisji w jeden wieczór</h2>
+      <p class="lead">Kroki są w kolejności, w jakiej je robiliśmy. Przy każdym jest napisane, kto go wykonuje: Ty czy Twój asystent AI.</p>
+    </div>
+
+    <ol class="steps">
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b> · zrób to najpierw, bo trwa do 24 h</span>
+          <h3>Włącz transmisje na żywo na kanale YouTube</h3>
+          <div class="clicks"><span class="btn">YouTube Studio</span><span class="arr">→</span><span class="btn">Utwórz</span><span class="arr">→</span><span class="btn">Transmisja na żywo</span></div>
+          <p>YouTube poprosi o weryfikację numerem telefonu. Brak filmów ani subskrybentów nie przeszkadza: do nadawania z OBS nie ma progu.</p>
+          <div class="note warn"><b>Błąd „Podczas wysyłania kodu wystąpił błąd”?</b><span>Wybierz z listy kraj (Polska) i wpisz same 9 cyfr numeru, bez 0048 i bez +48. Jeśli SMS nie dochodzi, wybierz połączenie głosowe. Po kilku nieudanych próbach odczekaj parę godzin.</span></div>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b> albo <b>AI</b> za Twoją zgodą</span>
+          <h3>Pobierz OBS Studio w wersji ZIP</h3>
+          <p>Pobierz z <a href="https://obsproject.com/download" target="_blank" rel="noopener">obsproject.com</a> albo z wydań na GitHubie plik <code>OBS-Studio-…-Windows-x64.zip</code> (ok. 225 MB, my używamy wersji 33.0.3) i rozpakuj do <code>C:\OBS-BudujemyAI</code>. Wersja ZIP działa bez instalatora i trzyma ustawienia we własnym folderze.</p>
+          <div class="note stop"><b>Jeszcze nie uruchamiaj OBS.</b><span>Najpierw asystent zapisze jego ustawienia startowe (krok 4). Inaczej OBS pokaże kreator i będzie miał wyłączone sterowanie.</span></div>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b></span>
+          <h3>Wyślij swojemu AI link do repozytorium</h3>
+          <p>Kod aplikacji leży w repozytorium <a href="https://github.com/baranowskiconsulting/budujemyai-livewrapcam" target="_blank" rel="noopener">budujemyai-livewrapcam</a>. Repozytorium jest prywatne: poproś o dostęp, a potem wklej asystentowi poniższą wiadomość.</p>
+          <div class="prompt">
+            <div class="prompt-bar"><span>wiadomość do asystenta AI</span><button class="copy" type="button" id="kopiuj-prompt">Kopiuj</button></div>
+<pre id="prompt-tresc">Chcę prowadzić szkolenia na żywo na YouTube z OBS. Sklonuj repozytorium
+https://github.com/baranowskiconsulting/budujemyai-livewrapcam
+do C:\dev\budujemyai-live i przeczytaj docs\instrukcja.md.
+
+OBS w wersji ZIP jest rozpakowany w C:\OBS-BudujemyAI i jeszcze nie był
+uruchamiany. Proszę:
+1. Uruchom testy (node --test "testy/**/*.test.js").
+2. Sprawdź nazwy mojej kamery i mikrofonu w systemie i dostosuj je
+   w ustawieniach narzędzia, jeśli różnią się od NVIDIA Broadcast / BRIO.
+3. Przy zamkniętym OBS uruchom "live instaluj".
+4. Zainstaluj aplikację (npm install, potem npm run instaluj-electron)
+   i utwórz skrót "Transmisja na żywo" na pulpicie
+   (narzedzia\skrot-na-pulpicie.ps1).
+5. Powiedz mi, kiedy mam pierwszy raz uruchomić OBS.
+
+Zasady: nigdy nie czytaj pliku service.json w profilu OBS (jest tam mój
+klucz transmisji), nie zabijaj procesu OBS i nie zaczynaj transmisji bez
+mojego wyraźnego "startuj".</pre>
+          </div>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b></span>
+          <h3>Pierwsze uruchomienie OBS</h3>
+          <div class="clicks"><span class="btn">C:\OBS-BudujemyAI</span><span class="arr">→</span><span class="btn">Uruchom OBS BudujemyAI.cmd</span></div>
+          <div class="note stop"><b>Zapora Windows zapyta o dostęp z sieci: kliknij Anuluj.</b><span>Sterowanie OBS ma działać tylko na Twoim komputerze. Jeśli przez pomyłkę klikniesz „Zezwól”, poproś asystenta o skrypt, który zablokuje te reguły, i uruchom go jako administrator.</span></div>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robi <b>AI</b> · Ty tylko zamykasz OBS</span>
+          <h3>Koder i scena</h3>
+          <p>Ustawień kodera OBS nie pozwala zmieniać zdalnie, więc asystent zapisuje je w plikach profilu przy zamkniętym OBS. Gdy o to poprosi, zamknij OBS przez <b>Plik → Zakończ</b>, nigdy przez Menedżera zadań.</p>
+          <div class="settings">
+            <div><span>Tryb wyjścia</span><span>Zaawansowany</span></div>
+            <div><span>Koder</span><span>NVIDIA NVENC HEVC</span></div>
+            <div><span>Przepływność</span><span>CBR 15 000 kb/s</span></div>
+            <div><span>Klatka kluczowa</span><span>co 2 s</span></div>
+            <div><span>Nagrywanie</span><span>tym samym koderem</span></div>
+          </div>
+          <p>Potem asystent buduje scenę („live przygotuj”): ekran, kamerę, wyciszony dźwięk pulpitu i sam mikrofon. Na koniec robi zrzut kadru, a próbka nagrania 30 s pokazuje ostrość po kodowaniu.</p>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b> · przed każdym szkoleniem</span>
+          <h3>Zaplanowana transmisja w YouTube Studio</h3>
+          <div class="clicks"><span class="btn">Utwórz</span><span class="arr">→</span><span class="btn">Transmisja na żywo</span><span class="arr">→</span><span class="btn">Oprogramowanie do transmisji na żywo</span><span class="arr">→</span><span class="btn">Zaplanuj transmisję</span><span class="arr">→</span><span class="btn">Utwórz nową</span></div>
+          <div class="settings">
+            <div><span>Tytuł</span><span>np. „Test OBS 1440p”</span></div>
+            <div><span>Widoczność</span><span>Prywatna na próby, potem Niepubliczna albo Publiczna</span></div>
+            <div><span>Klucz</span><span>Utwórz nowy klucz → nazwa np. „OBS BudujemyAI”</span></div>
+            <div><span>Protokół klucza</span><span>RTMP (domyślnie)</span></div>
+            <div><span>Ustawienia ręczne</span><span>odznaczone (YouTube wykryje sam)</span></div>
+            <div><span>Opóźnienie</span><span>Małe opóźnienie</span></div>
+            <div><span>Automatyczne uruchamianie</span><span>włączone</span></div>
+            <div><span>Automatyczne zatrzymywanie</span><span>wyłączone</span></div>
+          </div>
+          <div class="note tip"><b>Ten sam klucz przy każdym szkoleniu.</b><span>Klucz tworzysz raz. Przy kolejnych szkoleniach planujesz nową transmisję i wybierasz z listy „OBS BudujemyAI”. Nigdy nie nadawaj na klucz domyślny z zakładki „Transmisja”: ta transmisja rusza sama i domyślnie jest publiczna.</span></div>
+          <div class="note warn"><b>„Bardzo małe opóźnienie” przy 1440p powoduje zacinanie.</b><span>Wybieraj „Małe”. Kursanci zobaczą Cię z kilkusekundowym opóźnieniem, co przy pytaniach na czacie nie przeszkadza.</span></div>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b> · raz</span>
+          <h3>Klucz transmisji w OBS</h3>
+          <p>Na stronie zaplanowanej transmisji, nad podglądem, wybierz z listy <b>Klucz</b> swój nowy klucz i kliknij ikonę kopiowania obok. W OBS:</p>
+          <div class="clicks"><span class="btn">Plik</span><span class="arr">→</span><span class="btn">Ustawienia</span><span class="arr">→</span><span class="btn">Transmisja</span><span class="arr">→</span><span class="btn">YouTube - RTMPS</span><span class="arr">→</span><span class="btn">Użyj klucza transmisji</span><span class="arr">→</span><span class="btn">wklej</span><span class="arr">→</span><span class="btn">Zastosuj</span><span class="arr">→</span><span class="btn">OK</span></div>
+          <div class="note warn"><b>Klucz to nie jest URL transmisji.</b><span>Adres <code>rtmp://a.rtmp.youtube.com/live2</code> jest wspólny dla wszystkich i OBS wpisuje go sam. Klucz to Twój tajny kod w postaci <code>xxxx-xxxx-xxxx-xxxx-xxxx</code>. Nie wysyłaj go nikomu, także asystentowi AI.</span></div>
+          <div class="note stop"><b>Nie łącz konta YouTube w OBS.</b><span>Wystarczy sam klucz. Po zalogowaniu OBS mógłby sam tworzyć transmisje i zmieniać ich widoczność.</span></div>
+        </div>
+      </li>
+
+      <li class="step live">
+        <div class="num" aria-hidden="true"></div>
+        <div class="body">
+          <span class="who">Robisz <b>Ty</b> · na żywo</span>
+          <h3>Transmisja z aplikacji na pulpicie</h3>
+          <p>Otwórz aplikację <b>Transmisja na żywo</b>, ustaw kadr i kliknij <b>Transmituj na YouTube</b>. Co dokładnie kliknąć, opisuje następna część.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- APLIKACJA -->
+  <section aria-labelledby="h-aplikacja">
+    <div class="sec-head">
+      <span class="eyebrow">Aplikacja na pulpicie</span>
+      <h2 id="h-aplikacja">Co klikasz w aplikacji „Transmisja na żywo”</h2>
+    </div>
+    <div class="app-row">
+      <div style="display:grid;gap:14px;min-width:0">
+        <div class="panel" aria-label="Makieta okna głównego aplikacji">
+          <div class="row"><b>Transmisja na żywo</b><span class="st"><i></i><span>OBS odpowiada</span></span></div>
+          <div class="b">Uruchom OBS<span class="mark">1</span></div>
+          <div class="row muted"><span>Obszar 1920×1080 od (0, 0)</span><span>→ transmisja 1920×1080</span></div>
+          <div class="b">Wybierz obszar<span class="mark">2</span></div>
+          <div class="two" style="position:relative">
+            <span class="sw"><i></i>Kamera w kadrze</span>
+            <span class="sw on"><i></i>Kamera w obszarze</span>
+            <span class="mark">3</span>
+          </div>
+          <div class="seg"><span>S</span><span class="on">M</span><span>L</span></div>
+          <div class="b">Podgląd kadru<span class="mark">4</span></div>
+          <div class="two">
+            <div class="b pri">Transmituj na YouTube<span class="mark">5</span></div>
+            <div class="b">Nagraj<span class="mark">6</span></div>
+          </div>
+          <div class="b">Stop</div>
+        </div>
+        <div class="badge" aria-label="Makieta plakietki w trakcie transmisji"><span class="on">NA ŻYWO</span><span>00:12:40 · 10 Mb/s · 0 zgubionych</span><span class="mini">Panel</span><span class="mini">Stop</span><span class="mark" style="position:static;width:20px;height:20px">7</span></div>
+      </div>
+      <ol class="legend">
+        <li><div><b>Uruchom OBS</b><p>Widoczny, gdy OBS jest wyłączony. Po kilku sekundach u góry pojawi się „OBS odpowiada”.</p></div></li>
+        <li><div><b>Wybierz obszar</b><p>Przeciągnij prostokąt na ekranie albo wybierz gotowy (cały ekran, lewa lub prawa połowa 1920×1080, ostatni z LocalCam). Aplikacja od razu pokazuje rozdzielczość transmisji i wielkość tekstu u kursanta. Enter zatwierdza, Esc anuluje.</p></div></li>
+        <li><div><b>Kamera w kadrze / Kamera w obszarze</b><p>Wybierasz układ (pas na dole albo róg obszaru) i rozmiar kamery. Kamerę można włączać, wyłączać i zmieniać jej rozmiar także w trakcie transmisji. Układu i obszaru w trakcie zmienić się nie da.</p></div></li>
+        <li><div><b>Podgląd kadru</b><p>Pokazuje dokładnie to, co pójdzie na YouTube. Zaraz po uruchomieniu OBS kamera potrzebuje kilku sekund, więc zajrzyj tu przed startem.</p></div></li>
+        <li><div><b>Transmituj na YouTube</b><p>Aplikacja pyta, czy zaplanowana transmisja jest gotowa, i proponuje „Nagrywaj jednocześnie”. <b>Mów na głos w chwili kliknięcia „Tak, zaczynam”</b>: kontrola sprawdza wtedy przez 1,5 s, czy mikrofon daje sygnał.</p></div></li>
+        <li><div><b>Nagraj</b><p>Samo nagranie na dysk, bez YouTube. Dobre na próbę albo nagranie lekcji.</p></div></li>
+        <li><div><b>Plakietka NA ŻYWO</b><p>W trakcie transmisji okno główne się chowa, a w rogu ekranu zostaje plakietka z czasem i jakością łącza. <b>Panel</b> przywraca okno główne, <b>Stop</b> kończy po drugim kliknięciu. Nie zamykaj plakietki: bez niej strażnik zakończy transmisję po 20 s.</p></div></li>
+      </ol>
+    </div>
+    <div class="note tip"><b>Okna aplikacji nigdy nie trafiają do transmisji.</b><span>Panel, plakietka i podgląd są ukryte przed przechwytywaniem obrazu, więc możesz je trzymać nad obszarem transmisji. Na zrzutach ekranu wychodzą czarne i tak ma być.</span></div>
+  </section>
+
+  <!-- CHECKLISTA -->
+  <section aria-labelledby="h-lista">
+    <div class="sec-head">
+      <span class="eyebrow">Przed każdym szkoleniem</span>
+      <h2 id="h-lista">Lista kontrolna na 2 minuty</h2>
+    </div>
+    <div class="checklist" id="lista">
+      <label><input type="checkbox" id="k1"><span>W YouTube Studio jest zaplanowana transmisja z kluczem „OBS BudujemyAI”, z widocznością ustawioną świadomie.</span></label>
+      <label><input type="checkbox" id="k2"><span>W obszarze transmisji nie ma poczty, haseł, bankowości ani dokumentów klientów. Powiadomienia wyciszone.</span></label>
+      <label><input type="checkbox" id="k3"><span>Aplikacja pokazuje „OBS odpowiada”, a podgląd kadru pokazuje Twoją kamerę.</span></label>
+      <label><input type="checkbox" id="k4"><span>Układ i obszar ustawione teraz, bo w trakcie transmisji ich nie zmienisz.</span></label>
+      <label><input type="checkbox" id="k5"><span>Mikrofon działa: w OBS pasek „Mikrofon” rusza się, gdy mówisz.</span></label>
+      <label><input type="checkbox" id="k6"><span>Drugie urządzenie gotowe do podglądu transmisji (zalogowane na kanał, jeśli transmisja jest prywatna).</span></label>
+    </div>
+    <div class="check-foot"><span id="licznik">0 z 6 gotowe</span><button class="reset" type="button" id="wyczysc">Wyczyść listę</button></div>
+  </section>
+
+  <!-- FAQ -->
+  <section aria-labelledby="h-faq">
+    <div class="sec-head">
+      <span class="eyebrow">Pułapki, na które trafiliśmy</span>
+      <h2 id="h-faq">Najczęstsze pytania przy wdrożeniu</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Transmisja nie startuje: „Mikrofon nie daje sygnału”</summary><div class="a"><p>Kontrola przed startem przez 1,5 s mierzy mikrofon. Jeśli akurat milczysz, zobaczy ciszę i odmówi. Kliknij „Tak, zaczynam”, mówiąc na głos. Jeśli pasek mikrofonu w OBS stoi także przy mówieniu, sprawdź w Windows: Ustawienia → System → Dźwięk → Wejście.</p></div></details>
+      <details><summary>Na podglądzie nie widać kamery</summary><div class="a"><p>Najczęściej kamera jest po prostu wyłączona przełącznikiem w aplikacji. Zaraz po uruchomieniu OBS kamera potrzebuje też kilku sekund, zanim pokaże obraz.</p></div></details>
+      <details><summary>Czym różni się klucz transmisji od URL transmisji?</summary><div class="a"><p>URL to wspólny adres serwerów YouTube, który OBS wpisuje sam. Klucz to Twój prywatny kod, który wiąże obraz z Twoją zaplanowaną transmisją. Wklejasz w OBS tylko klucz i nie pokazujesz go nikomu.</p></div></details>
+      <details><summary>Czy da się przełączyć układ w trakcie transmisji?</summary><div class="a"><p>Nie. Zmiana układu albo obszaru zmienia rozdzielczość obrazu, a tej OBS nie pozwala zmienić w trakcie nadawania. Kamerę (włącz, wyłącz, rozmiar) zmienisz bez przerywania: plakietka → Panel.</p></div></details>
+      <details><summary>Dlaczego OBS wysyła 10 Mb/s, a koder ma ustawione 15?</summary><div class="a"><p>OBS stosuje limit zalecany przez YouTube dla obrazu 1080p. Przy obrazie 1920×1080 to w porządku: test wypadł bardzo dobrze.</p></div></details>
+      <details><summary>Tekst na laptopie kursanta jest mniejszy niż u mnie</summary><div class="a"><p>W układzie z pasem obraz ma 1440p, więc laptop 1920×1080 zmniejsza go do 75%. Jeśli szkolenie oglądają głównie osoby z laptopów, wybierz „Kamera w obszarze” z obszarem 1920×1080: wtedy tekst ma u nich 100%.</p></div></details>
+      <details><summary>Czy mogę zamknąć OBS krzyżykiem albo przez Menedżera zadań?</summary><div class="a"><p>Zamykaj tylko przez Plik → Zakończ. Po zabiciu procesu OBS przy następnym starcie pyta o tryb awaryjny, a w nim sterowanie z aplikacji nie działa. Gdy zobaczysz to pytanie, wybierz „Uruchom normalnie”.</p></div></details>
+      <details><summary>Na tekście widać lekkie kolorowe obwódki</summary><div class="a"><p>To ślad wygładzania czcionek ClearType po kompresji wideo. Widać to dopiero w powiększeniu; w skali 100% tekst jest czytelny. Da się to usunąć dodatkowym filtrem, ale u nas nie było potrzeby.</p></div></details>
+    </div>
+  </section>
+
+  <!-- WYNIKI -->
+  <section aria-labelledby="h-wyniki">
+    <div class="sec-head">
+      <span class="eyebrow">Pierwszy test · 29 listopada 2026</span>
+      <h2 id="h-wyniki">Tak wyszła pierwsza prywatna transmisja</h2>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>1080p</b><span>obraz 1920×1080, 30 kl./s, kamera w rogu</span></div>
+      <div class="stat"><b>~10 Mb/s</b><span>stała przepływność do YouTube</span></div>
+      <div class="stat"><b>0</b><span>zgubionych klatek w sieci i w koderze</span></div>
+      <div class="stat"><b>~1%</b><span>zajętości procesora</span></div>
+    </div>
+    <p class="quote">„Transmisja wyglądała fenomenalnie, zapis również.”</p>
+  </section>
+
+  <footer>BudujemyAI Live · OBS Studio 33 + narzędzie <code>live</code> + aplikacja na pulpicie. Zbudowane z Claude w listopadzie 2026. Repozytorium: budujemyai-livewrapcam (prywatne).</footer>
+</div>
+
+<script>
+(function () {
+  var btn = document.getElementById('kopiuj-prompt');
+  var pre = document.getElementById('prompt-tresc');
+  btn.addEventListener('click', function () {
+    var tekst = pre.textContent;
+    var zaznacz = function () {
+      var r = document.createRange(); r.selectNodeContents(pre);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      btn.textContent = 'Zaznaczone, Ctrl+C';
+    };
+    try {
+      navigator.clipboard.writeText(tekst).then(function () {
+        btn.textContent = 'Skopiowane';
+        setTimeout(function () { btn.textContent = 'Kopiuj'; }, 2000);
+      }, zaznacz);
+    } catch (e) { zaznacz(); }
+  });
+
+  var pola = Array.prototype.slice.call(document.querySelectorAll('#lista input'));
+  var licznik = document.getElementById('licznik');
+  var KLUCZ = 'budujemyai-live-lista';
+  var zapisane = {};
+  try { zapisane = JSON.parse(localStorage.getItem(KLUCZ) || '{}') || {}; } catch (e) { zapisane = {}; }
+  function odswiez() {
+    var n = pola.filter(function (p) { return p.checked; }).length;
+    licznik.textContent = n === pola.length ? 'Wszystko gotowe, możesz startować' : n + ' z ' + pola.length + ' gotowe';
+  }
+  pola.forEach(function (p) {
+    p.checked = !!zapisane[p.id];
+    p.addEventListener('change', function () {
+      zapisane[p.id] = p.checked;
+      try { localStorage.setItem(KLUCZ, JSON.stringify(zapisane)); } catch (e) {}
+      odswiez();
+    });
+  });
+  document.getElementById('wyczysc').addEventListener('click', function () {
+    pola.forEach(function (p) { p.checked = false; });
+    zapisane = {};
+    try { localStorage.removeItem(KLUCZ); } catch (e) {}
+    odswiez();
+  });
+  odswiez();
+})();
+</script>
+</body>
+</html>
