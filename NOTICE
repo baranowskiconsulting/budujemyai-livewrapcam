@@ -1,0 +1,9 @@
+BudujemyAI Live
+Copyright 2026 Daniel Baranowski, BudujemyAI
+
+This product is licensed under the Apache License, Version 2.0
+(see the LICENSE file).
+
+This product controls OBS Studio (https://obsproject.com) through
+obs-websocket. OBS Studio is a separate program licensed under GPL-2.0
+and is not distributed with this product.

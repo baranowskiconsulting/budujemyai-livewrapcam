@@ -101,6 +101,14 @@ npx vercel deploy --prod
 node --test "testy/**/*.test.js"
 ```
 
+## Licencja
+
+Copyright 2026 Daniel Baranowski, BudujemyAI.
+
+Projekt jest udostępniony na licencji **Apache 2.0**: pełny tekst w pliku [LICENSE](LICENSE), informacja o prawach autorskich w pliku [NOTICE](NOTICE). Możesz go używać, zmieniać i rozpowszechniać, także komercyjnie, pod warunkiem zachowania licencji i informacji o autorze oraz oznaczenia zmienionych plików.
+
+OBS Studio to osobny program na licencji GPL-2.0. To repozytorium go nie zawiera, tylko steruje nim przez obs-websocket.
+
 ---
 
 Autor: Daniel Baranowski, [BudujemyAI](https://budujemyai.pl). Zbudowane z Claude, listopad 2026.

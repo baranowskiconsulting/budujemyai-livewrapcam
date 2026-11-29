@@ -1,6 +1,7 @@
 {
   "name": "budujemyai-live",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "BudujemyAI Live — nakładka na OBS Studio do szkoleń na YouTube: aplikacja „Transmisja na żywo” i narzędzie live (obs-websocket 5); obszar ekranu piksel w piksel, kamera w kadrze, transmisja i nagranie. https://localcam.pl",
   "type": "module",
   "private": true,
