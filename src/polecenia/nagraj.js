@@ -1,5 +1,7 @@
 // live nagraj — zaczyna nagranie lokalne w OBS, bez YouTube. Strażnik pilnuje limitu czasu tak jak przy transmisji.
+// Obok głównego pliku powstaje plik samej kamery (src/zapis-kamery.js); kłopot z nim to tylko ostrzeżenie.
 
+import { potwierdzStartZapisu, zacznijZapisKamery } from '../nagranie.js';
 import { czekajAz, zObs } from '../polaczenie.js';
 import { kontrolaObrazu, WSKAZOWKA_OBRAZU } from '../scena.js';
 import { odmowaStraznika } from '../straznik.js';
@@ -26,17 +28,23 @@ export async function wykonaj(arg, k) {
     if (obraz) throw new BladLive('ZLY_OBRAZ', `Nie zaczynam nagrania: ${obraz}`, { wskazowka: WSKAZOWKA_OBRAZU });
     const straznik = await k.uruchomStraznika({ limitMin: limitGodzin * 60 });
     if (straznik.czuwa === false) return odmowaStraznika(straznik);
+    // Filtr zapisu kamery zakładamy PRZED nagraniem: wtyczka sama ruszy razem z nim.
+    const zapis = await zacznijZapisKamery(k, klient, ustawienia);
     await klient.zadanie('StartRecord');
     if (!await czekajAz(k, async () => (await klient.zadanie('GetRecordStatus')).outputActive, 10000)) {
+      // Filtra zapisu kamery tu nie ruszamy: OBS przyjął StartRecord i nagranie może jeszcze ruszyć z opóźnieniem.
+      // Zaległy filtr zdejmie następne polecenie, gdy nic nie będzie trwało.
       throw new BladLive('NAGRANIE_NIE_RUSZYLO', 'OBS nie zaczął nagrywać w 10 s.', { wskazowka: 'Sprawdź okno OBS — może pokazywać błąd kodera albo folderu nagrań.' });
     }
+    const kamera = await potwierdzStartZapisu(k, klient, zapis);
     const { recordDirectory } = await klient.zadanie('GetRecordDirectory');
     return {
       ok: true,
       komunikat: 'NAGRANIE TRWA (lokalnie, bez YouTube).',
-      linie: [`Folder nagrań: ${recordDirectory}.`, straznik.opis],
+      linie: [`Folder nagrań: ${recordDirectory}.`, ...kamera.linie, straznik.opis],
+      ostrzezenia: [...zapis.ostrzezenia, ...kamera.ostrzezenia],
       wskazowka: 'Koniec nagrania: „live nagraj-stop”.',
-      dane: { nagranie: true, rozpoczete: true, folder: recordDirectory, straznik },
+      dane: { nagranie: true, rozpoczete: true, folder: recordDirectory, kameraNagrywa: kamera.rusza, straznik },
     };
   });
 }

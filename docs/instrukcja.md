@@ -52,14 +52,16 @@ Czy OBS działa i odpowiada. Rozróżnia:
 | inne hasło w OBS | `ZLE_HASLO` | zamknij OBS i uruchom `live instaluj` |
 | na porcie 4455 słucha inny program | `OBCY_SERWER` | zamknij ten program |
 
-Gdy OBS odpowiada: wersja, profil, kolekcja, scena na wizji, obraz; transmisja (czas, bitrate w kb/s z dwóch odczytów co 1 s, zgubione klatki sieci, przeciążenie łącza); nagranie (czas, rozmiar); klatki opóźnione w renderowaniu i pominięte przez koder; procesor, pamięć, wolne miejsce; czy czuwa strażnik; zapisany obszar.
+Gdy OBS odpowiada: wersja, profil, kolekcja, scena na wizji, obraz; transmisja (czas, bitrate w kb/s z dwóch odczytów co 1 s, zgubione klatki sieci, przeciążenie łącza); nagranie (czas, rozmiar); plik kamery (gotowy / nagrywa / wyłączony / brak wtyczki albo źródła — rozdział „Plik kamery”); klatki opóźnione w renderowaniu i pominięte przez koder; procesor, pamięć, wolne miejsce; czy czuwa strażnik; zapisany obszar.
 
 ### `live przygotuj`
 
 Tworzy albo poprawia scenę „Szkolenie”. Można uruchamiać wielokrotnie — zmienia tylko to, co odbiega, i wypisuje zmiany. W trakcie transmisji lub nagrania odmawia (wtedy używaj `live obszar`).
 
 - obraz OBS (baza = wyjście, bez przeskalowania, 30 kl./s): 2560×1440 w układzie „pas”, rozmiar obszaru w układzie „obszar”;
-- źródła od spodu: **Tło** (jednolity kolor, cały kadr), **Ekran** (przechwytywanie monitora metodą WGC, z kursorem; monitor główny z listy OBS), **Kamera** (urządzenie z „NVIDIA Broadcast” w nazwie, zmniejszane filtrem Lanczos do rozmiaru kamery w kadrze), **Mikrofon** (urządzenie z „BRIO” w nazwie, nigdy „NVIDIA Broadcast”);
+- źródła od spodu: **Tło** (jednolity kolor, cały kadr), **Ekran** (przechwytywanie monitora metodą WGC, z kursorem; monitor główny z listy OBS), **Kamera – okienko** (okienko kamery — patrz niżej), **Mikrofon** (urządzenie z „BRIO” w nazwie, nigdy „NVIDIA Broadcast”);
+- kamera: źródło **Kamera** (urządzenie z „NVIDIA Broadcast” w nazwie) jest jedno i nie ma żadnego filtra — daje pełny obraz. Leży w osobnej scenie pośredniej **„Kamera – okienko”**, rozciągnięte na cały obraz OBS. W scenie „Szkolenie” leży element tej sceny pośredniej, a filtr „Skalowanie kamery” (Lanczos, rozmiar kamery w kadrze) siedzi na scenie pośredniej. Wygląd okienka jest taki sam jak wcześniej, a pełny obraz „Kamery” może nagrywać wtyczka (rozdział „Plik kamery”). **Sceny „Kamera – okienko” nigdy nie wybieraj jako sceny na wizji** — na wizji ma być „Szkolenie” (kontrola przed startem tego pilnuje);
+- starsza budowa sceny (kamera wprost w scenie „Szkolenie” z filtrem skali na sobie, ukryte źródło „Kamera do pliku”) jest przerabiana na obecną samoczynnie; wyłączona kamera zostaje wyłączona;
 - kadr według zapisanego obszaru i ustawień kamery; elementy zablokowane przed przypadkowym przesunięciem w podglądzie;
 - dźwięk: tylko mikrofon. Dźwięk pulpitu i inne wejścia globalne oraz dźwięk z kamery — wyciszone;
 - folder nagrań: `C:\OBS-BudujemyAI\nagrania\`;
@@ -72,7 +74,7 @@ Dwa układy (`--uklad pas|obszar`, zapisywany w ustawieniach). W obu obszar jest
 - **`pas` — pas na dole** (domyślny, decyzja Daniela przy STOP 0, 2026-11-25). Obszar ekranu leży u góry kadru 2560×1440, wyśrodkowany w poziomie. Obszar wychodzący poza monitor albo większy niż kadr jest odrzucany z wyjaśnieniem. Kamera leży w pasie pod obszarem i niczego nie zasłania.
 - **`obszar` — kamera w obszarze** (decyzja Daniela 2026-11-28). Obszar jest **całym obrazem** transmisji i nagrania: obraz OBS bazowy i wyjściowy = rozmiar obszaru (np. 1920×1080), 30 kl./s, bez skalowania; ekran od (0, 0). Kamera nakładana w **prawym dolnym rogu** obszaru: S/M/L = 1/5, 1/4, 1/3 wysokości obszaru (domyślnie M), szerokość = parzysta(wysokość × 16/9), margines od dołu i prawej = parzysta(0,03 × wysokość obszaru), promień rogu jak w układzie „pas”. Obszar musi leżeć na monitorze, mieć parzyste boki (koder) i co najmniej 320×180, a kamera co najmniej 90 px wysokości (inaczej `OBSZAR_ZA_MALY` / `KAMERA_ZA_MALA`); obszar mniejszy niż 1280×720 albo nie 16:9 daje **ostrzeżenie** (YouTube doda czarne pasy), nie blokadę. Przykład: 1920×1080, M → kamera 480×270 od (1408, 778).
 - Rozmiar kamery każdy układ pamięta osobno (`kamera` i `kameraObszar` w `runtime\ustawienia.json`): `--kamera` zmienia rozmiar w układzie, który obowiązuje po poleceniu. `--pozycja` i `--kamera pas` są tylko w układzie „pas”.
-- Zmiana układu albo (w układzie „obszar”) rozmiaru obszaru zmienia rozmiar obrazu OBS (`SetVideoSettings`). OBS na to nie pozwala, gdy działa transmisja, nagranie, wirtualna kamera albo bufor powtórek, więc polecenie wtedy **odmawia** (`WYJSCIE_TRWA`) i niczego nie zmienia. W trakcie wolno przesunąć obszar tego samego rozmiaru i zmienić kamerę. Gdy obraz OBS nie zgadzał się z układem już przed poleceniem (np. układ zmieniony przy wyłączonym OBS), przesunięcie i kamera przechodzą z ostrzeżeniem — obraz poprawi `live przygotuj` po zakończeniu. Wszystko, co da się policzyć, jest sprawdzane przed zmianą obrazu; gdy późniejszy krok się nie uda, obraz OBS wraca do poprzedniego.
+- Zmiana układu albo (w układzie „obszar”) rozmiaru obszaru zmienia rozmiar obrazu OBS (`SetVideoSettings`). OBS na to nie pozwala, gdy działa transmisja, nagranie, wirtualna kamera albo bufor powtórek (albo wtyczka jeszcze zamyka plik kamery), więc polecenie wtedy **odmawia** (`WYJSCIE_TRWA`) i niczego nie zmienia. Przed każdą zmianą obrazu narzędzie zdejmuje filtr „Zapis kamery”, jeśli został w OBS; gdy OBS na to nie pozwoli, obraz zostaje bez zmian (`FILTR_ZAPISU_ZOSTAL`). W trakcie wolno przesunąć obszar tego samego rozmiaru i zmienić kamerę. Gdy obraz OBS nie zgadzał się z układem już przed poleceniem (np. układ zmieniony przy wyłączonym OBS), przesunięcie i kamera przechodzą z ostrzeżeniem — obraz poprawi `live przygotuj` po zakończeniu. Wszystko, co da się policzyć, jest sprawdzane przed zmianą obrazu; gdy późniejszy krok się nie uda, obraz OBS wraca do poprzedniego.
 - Skala tekstu u kursanta w układzie „obszar” liczy się względem rozdzielczości transmisji: obszar 1920×1080 → 100% na laptopie 1920×1080, 133% na monitorze 2560×1440 (odtwarzacz powiększa obraz); cały monitor 2560×1080 → 75% / 100%.
 
 Obszar:
@@ -109,7 +111,7 @@ Zapisuje obraz sceny „Szkolenie” z OBS do pliku PNG (2560×1440). Bez transm
 
 ### `live probka`
 
-Nagrywa lokalnie krótką próbkę (domyślnie 30 s, `--sekundy 2–600`) koderem transmisji, bez YouTube, i podaje ścieżkę pliku. Ostrzega, gdy nagranie w OBS ma własny koder albo jakość (wtedy próbka nie pokazuje jakości transmisji). Ustawienia kodera, które naprawdę zadziałały, są w dzienniku OBS (Pomoc → Pliki dziennika).
+Nagrywa lokalnie krótką próbkę (domyślnie 30 s, `--sekundy 2–600`) koderem transmisji, bez YouTube, i podaje ścieżkę pliku. Ostrzega, gdy nagranie w OBS ma własny koder albo jakość (wtedy próbka nie pokazuje jakości transmisji). Ustawienia kodera, które naprawdę zadziałały, są w dzienniku OBS (Pomoc → Pliki dziennika). Tak jak każde nagranie zapisuje też plik kamery (rozdział „Plik kamery”).
 
 ### `live start --potwierdzam [--nagrywaj]`
 
@@ -119,14 +121,72 @@ Zaczyna transmisję na YouTube.
 - Przed startem kontrola. Start odmawia, gdy: obraz OBS nie zgadza się z układem i zapisanym obszarem (2560×1440@30 w układzie „pas”, rozmiar obszaru @30 w układzie „obszar”), na wizji nie ma sceny „Szkolenie”, kadr w OBS różni się od zapisanego obszaru, ekran nie daje obrazu, mikrofon to nie BRIO albo jest wyciszony albo przez 1,5 s nie daje sygnału, któreś wejście globalne (np. dźwięk pulpitu) nie jest wyciszone. Brak obrazu z kamery to tylko ostrzeżenie.
 - Przed transmisją uruchamia **strażnika** (osobny proces). `--limit-godzin` zmienia jego limit (domyślnie 4 h).
 - `--nagrywaj` — jednocześnie nagranie lokalne. Nagranie trwa dalej, gdy sieć zerwie transmisję.
+- Przed transmisją (także bez `--nagrywaj`) zakłada filtr zapisu kamery, bo w trakcie transmisji narzędzie filtra nie zakłada ani nie zdejmuje (rozdział „Plik kamery”). Skutek: nagranie włączone w trakcie transmisji, która ruszyła bez filtra (np. z przycisku w OBS), nie dostanie pliku kamery — będzie ostrzeżenie.
 
 ### `live stop`
 
-Kończy transmisję i nagranie zaczęte razem z nią (`--nagrywaj`). Nagranie zaczęte osobno (`live nagraj`) trwa dalej; `--zostaw-nagranie` zostawia też to z `--nagrywaj`. Gdy nic nie trwa — kończy się powodzeniem.
+Kończy transmisję i nagranie zaczęte razem z nią (`--nagrywaj`). Nagranie zaczęte osobno (`live nagraj`) trwa dalej; `--zostaw-nagranie` zostawia też to z `--nagrywaj`. Gdy nic nie trwa — kończy się powodzeniem. Razem z nagraniem domyka plik kamery, a gdy nic już nie trwa, zdejmuje filtr zapisu kamery i dopasowuje zaległe pary plików.
 
 ### `live nagraj` / `live nagraj-stop`
 
-Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` (i `live probka`) najpierw sprawdza, czy obraz OBS zgadza się z zapisanym układem i obszarem — inaczej odmawia (`ZLY_OBRAZ`, wskazówka: `live przygotuj`). `live nagraj` też uruchamia strażnika (`--limit-godzin`). `live nagraj-stop` kończy nagranie i podaje ścieżkę pliku; transmisji nie rusza.
+Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` (i `live probka`) najpierw sprawdza, czy obraz OBS zgadza się z zapisanym układem i obszarem — inaczej odmawia (`ZLY_OBRAZ`, wskazówka: `live przygotuj`). `live nagraj` też uruchamia strażnika (`--limit-godzin`). `live nagraj-stop` kończy nagranie i podaje ścieżkę pliku; transmisji nie rusza. Obok nagrania powstaje plik kamery; `live nagraj-stop` podaje też jego ścieżkę (`dane.plikKamery`).
+
+### `live sparuj [plik]`
+
+Dopasowuje pliki kamery do nagrań; **działa bez OBS**. Zwykle robi to samo `live nagraj-stop` / `live stop`; to polecenie jest na zaległe pary: nagranie zatrzymane przez strażnika albo przyciskiem w OBS, pomiar odłożony na czas transmisji, pomiar nieudany (np. bez ffmpeg).
+
+Gdy OBS akurat działa, polecenie krótko pyta go, co trwa (same odczyty): **w trakcie nagrania nic nie robi** (plik kamery jest jeszcze zapisywany), a **w trakcie transmisji tylko nadaje nazwy i zapisuje opis bez pomiaru** — ffprobe i ffmpeg ruszą dopiero po jej końcu. Pliki kamery, do których nie ma nagrania o znaczniku czasu do 5 s wcześniej, są wymieniane jako „bez pary”.
+
+- `live sparuj` — przegląda folder nagrań: plikom kamery bez opisu nadaje nazwę nagrania i zapisuje opis `.kamera.json`; kończy odłożone i nieudane pomiary. Plików zmienionych w ostatnich 10 s nie rusza (mogą się jeszcze zapisywać).
+- `live sparuj "<ścieżka głównego nagrania>"` — tylko ta para; gdy opis już jest, mierzy przesunięcie od nowa.
+
+## Plik kamery (wtyczka Source Record)
+
+Obok każdego nagrania zaczętego przez `live` albo aplikację powstaje drugi plik: **sama kamera w pełnej rozdzielczości** (2560×1440, 30 kl./s, z tym samym dźwiękiem mikrofonu). Służy Klipero do pokazywania prowadzącego na cały kadr.
+
+| Plik | Co to |
+|---|---|
+| `2026-12-11 10-00-00.mp4` | główne nagranie (ekran z małą kamerą), jak dotąd |
+| `2026-12-11 10-00-00.kamera.mp4` | sama kamera |
+| `2026-12-11 10-00-00.kamera.json` | opis pary: nazwy plików, rozdzielczość, długości, przesunięcie |
+
+Opis pary (`format: "budujemyai-live.para/1"`): `glowny` i `kamera` (`plik`, `czasS`, `szer`, `wys`, `kls`; kamera także `nazwaZObs` i `kodek`), `przesuniecieMs`, `metoda`, `pewnosc`, `wspolczynnik`, `dryfMs`, `ostrzezenia`. **Znak: czas w głównym pliku = czas w pliku kamery + `przesuniecieMs`** (plik kamery rusza ułamek sekundy po głównym, więc liczba jest zwykle dodatnia). `metoda`: `dzwiek` (zmierzone korelacją dźwięku obu plików: zgrubnie przy 1 kHz, dokładnie przy 16 kHz, na początku i przy końcu pliku — różnica to `dryfMs`), `dlugosc` (tylko przybliżenie z różnicy długości: cisza albo powtarzalny dźwięk), `odlozone` (nagranie skończone w trakcie transmisji — pomiar po jej końcu), `brak` (nie udało się: brak ffmpeg, błąd; powtórz `live sparuj`).
+
+Zasady:
+- Kłopot z plikiem kamery **nigdy nie blokuje ani nie przerywa** transmisji i nagrania — jest tylko ostrzeżenie.
+- Plik kamery nagrywa się także wtedy, gdy kamera w kadrze jest wyłączona (`--bez-kamery`). To plik lokalny, nie idzie na YouTube.
+- Transmisja bez nagrania nie tworzy pliku kamery. Nagranie zaczęte przyciskiem w samym oknie OBS — też nie (filtr istnieje tylko na czas nagrań z `live`).
+- Wyłącznik: `"zapisKamery": false` w `runtime\ustawienia.json` (działa od następnego nagrania; zaległy filtr zdejmuje następny start albo `live przygotuj`).
+- Pomiar przesunięcia potrzebuje `ffprobe` i `ffmpeg` (z PATH; inne ścieżki: `LIVE_FFPROBE`, `LIVE_FFMPEG`). Bez nich para i opis powstają, tylko bez przesunięcia.
+
+### Jak to działa w OBS
+
+- Kamera w OBS jest jedna. Próba z 2026-12-11 pokazała, że drugie źródło tej samej kamery w OBS dostaje od NVIDIA Broadcast planszę „brak kamery” zamiast obrazu, więc osobnego źródła „do pliku” nie ma (`live przygotuj` usuwa je, jeśli zostało po wcześniejszej wersji).
+- Wtyczka nagrywa źródło po wszystkich jego filtrach. Dlatego filtr zmniejszający kamerę do okienka nie siedzi na źródle „Kamera”, tylko na scenie pośredniej „Kamera – okienko” (opis przy `live przygotuj`). Źródło „Kamera” zostaje pełne (2560×1440).
+- Na czas nagrania `live` zakłada na źródle „Kamera” filtr **„Zapis kamery”** (`source_record_filter`, tryb „razem z nagraniem OBS”, folder nagrań, nazwa `%CCYY-%MM-%DD %hh-%mm-%ss.kamera`, hybrid MP4, własny koder NVENC H.264 o stałej jakości, klatka kluczowa co 1 s, dźwięk ze ścieżki 1). Wtyczka sama zaczyna i kończy swój plik razem z nagraniem OBS — także gdy nagranie zatrzyma strażnik.
+- Po nagraniu `live` czeka, aż wtyczka zamknie plik, nadaje mu nazwę głównego nagrania (znacznik czasu wtyczki bywa o sekundę późniejszy; niczego nie nadpisuje — w razie kolizji `…kamera-2.mp4`), mierzy przesunięcie i zapisuje opis. Gdy nie trwa też transmisja, filtr jest zdejmowany — jeszcze przed pomiarem.
+- Koniec nagrania nie czeka na plik kamery: dwa odczyty o nim przed `StopRecord` mają limit 1 s każdy i żaden ich błąd nie wstrzymuje zatrzymania.
+
+### Zasady bezpieczeństwa wtyczki (z przeglądu jej kodu, wersja 0.5.0)
+
+- Filtr istnieje **tylko na czas nagrania**: `live` zakłada go, zanim ruszy transmisja albo nagranie, i zdejmuje, gdy nic już nie trwa. Zaległy filtr (awaria, zatrzymanie przez strażnika) zdejmuje następne polecenie: `przygotuj`, `nagraj`, `start`, `stop`, `nagraj-stop`.
+- **W trakcie transmisji albo nagrania narzędzie nie zakłada i nie zdejmuje filtra.** Stan „nic nie trwa” jest czytany z OBS tuż przed każdym zdjęciem filtra, nie wcześniej. Gdy OBS nie zacznie nagrywać w 10 s, filtr zostaje nietknięty (zdejmie go następne polecenie).
+- **Przed każdą zmianą rozmiaru obrazu OBS filtr jest zdejmowany.** Wtyczka nie obsługuje zmiany obrazu: trzymałaby nieważny widok źródła i mogłaby wyłożyć OBS przy następnym nagraniu. Dlatego nie zmieniaj rozdzielczości w Ustawieniach OBS ręcznie, gdy filtr „Zapis kamery” jest założony.
+- Filtra nie rusza się, gdy plik kamery się nagrywa albo zamyka, ani tuż po starcie albo stopie (narzędzie czeka ok. 1 s).
+- Narzędzie nie używa poleceń startu samej wtyczki (zapisują w OBS tryb „nagrywaj zawsze”, który przeżyłby restart OBS).
+- Po każdym starcie narzędzie sprawdza, czy plik kamery ruszył; jeśli nie — ostrzeżenie, nagranie trwa.
+
+### Instalacja wtyczki (raz, robi Daniel)
+
+Wtyczka: **Source Record 0.5.0** (autor Exeldro, licencja GPL-2.0; nie jest częścią tego repo). Wersja dla OBS 33 w trybie przenośnym:
+
+1. Zamknij OBS (Plik → Zakończ).
+2. Pobierz `source-record-0.5.0-windows-OBS33.zip` (198 KB) ze strony wydania: https://github.com/exeldro/obs-source-record/releases/tag/0.5.0. Suma SHA-256 paczki według GitHuba: `76dace28442d8cbcd41635b2f9833ae26d16ee4886e49875728ae364f8436443`.
+3. Utwórz folder `C:\OBS-BudujemyAI\plugins\source-record\` i rozpakuj do niego zawartość paczki, tak żeby istniały `C:\OBS-BudujemyAI\plugins\source-record\source-record.dll` i folder `C:\OBS-BudujemyAI\plugins\source-record\data\`.
+4. Uruchom OBS plikiem startowym, potem `live stan` (linia „Plik kamery”) i `live przygotuj`.
+
+Usunięcie: zamknij OBS i usuń folder `plugins\source-record`. `live` zauważy brak wtyczki i będzie nagrywać po staremu (scena z okienkiem kamery zostaje i działa bez wtyczki).
+
 
 ## Strażnik
 
@@ -169,6 +229,8 @@ Mała aplikacja (Electron 45.3.2) w folderze `aplikacja\`. Każdy przycisk woła
 | **Nagraj (bez YouTube)** | nagranie lokalne | `live nagraj` |
 | **Stop** (dwa kliknięcia) | kończy wszystko, co trwa: transmisję i nagranie, także nagranie zaczęte osobno | `live stop`, potem `live nagraj-stop` |
 
+Plik kamery (rozdział „Plik kamery”) nie ma własnych przycisków: w trakcie nagrania lista pod stanem OBS pokazuje linię „Plik kamery: nagrywa się obok”, po Stop wynik podaje ścieżkę pliku kamery, a kłopoty z nim przychodzą jako ostrzeżenia. Plakietka jest bez zmian.
+
 Czynności idą jedna po drugiej (Stop kliknięty w trakcie startu czeka na jego koniec). Gdy transmisja albo nagranie ruszy, okno główne się chowa; przy odmowie zostaje z komunikatem. Gdy wszystko skończy się bez Stop w aplikacji (limit strażnika, Stop w OBS), plakietka znika, a okno główne wraca. Zamknięcie okna w trakcie tylko je chowa. Gdy nic nie trwa, zamknięcie okna kończy aplikację (OBS zostaje otwarty).
 
 ### Wybór obszaru
@@ -203,10 +265,12 @@ Małe okno w prawym górnym rogu, zawsze na wierzchu, widoczne przez cały czas 
 
 ## Pliki i ustawienia
 
-- `runtime\ustawienia.json` — obszar, kamera (wysokość, pozycja, włączona), rozmiar monitora z OBS, fragmenty nazw urządzeń (`urzadzenia.kamera`, `urzadzenia.mikrofon`, `urzadzenia.mikrofonNie`), kolor tła, folder nagrań, limit strażnika.
+- `runtime\ustawienia.json` — obszar, kamera (wysokość, pozycja, włączona), rozmiar monitora z OBS, fragmenty nazw urządzeń (`urzadzenia.kamera`, `urzadzenia.mikrofon`, `urzadzenia.mikrofonNie`), kolor tła, folder nagrań, limit strażnika, `zapisKamery` (osobny plik kamery; domyślnie `true`).
 - `runtime\sesja.json` — czy nagranie ruszyło razem z transmisją (dla `live stop`).
-- Zmienne środowiskowe (testy, nietypowa instalacja): `LIVE_OBS` (folder OBS), `LIVE_RUNTIME`, `LIVE_ADRES` (domyślnie `ws://127.0.0.1:4455`), `LIVE_LOCALCAM_USTAWIENIA`.
-- Testy: `npm test` w folderze repo (atrapa serwera obs-websocket w `testy\pomoc\atrapa-obs.js`; bez ekranu, kamery i mikrofonu; aplikacja testowana bez otwierania okien).
+- Folder nagrań: obok każdego nagrania `<nazwa>.kamera.mp4` i `<nazwa>.kamera.json` (rozdział „Plik kamery”).
+- Kod pliku kamery: `src\zapis-kamery.js` (strona OBS: filtr na źródle „Kamera”, wyjście wtyczki), `src\nagranie.js` (wspólne kroki startu i końca nagrania), `src\para.js` (nazwa i opis pary, zaległe pary), `src\synchronizacja.js` (ffprobe, ffmpeg, korelacja dźwięku).
+- Zmienne środowiskowe (testy, nietypowa instalacja): `LIVE_OBS` (folder OBS), `LIVE_RUNTIME`, `LIVE_ADRES` (domyślnie `ws://127.0.0.1:4455`), `LIVE_LOCALCAM_USTAWIENIA`, `LIVE_FFMPEG` i `LIVE_FFPROBE` (domyślnie `ffmpeg` i `ffprobe` z PATH).
+- Testy: `npm test` w folderze repo (atrapa serwera obs-websocket w `testy\pomoc\atrapa-obs.js`, z udawaną wtyczką Source Record; ffprobe i ffmpeg udawane w `testy\pomoc\kontekst.js`; bez ekranu, kamery i mikrofonu; aplikacja testowana bez otwierania okien).
 
 ## Do sprawdzenia na prawdziwym OBS
 
@@ -217,7 +281,7 @@ Nazwy poniżej pochodzą ze źródeł OBS 33.0.3 i obs-websocket 5.7.6 (sprawdzo
 - [ ] `GetSceneItemTransform`: `sourceWidth`/`sourceHeight` źródła „Ekran” = 2560×1080 (świeże źródło może przez chwilę dawać 0×0 — narzędzie próbuje 10 razy co 200 ms).
 - [ ] `SetSceneItemTransform` z `cropLeft/Top/Right/Bottom`, `alignment: 5`, `boundsType: OBS_BOUNDS_NONE` daje obszar dokładnie w miejscu z rachunku (zrzut).
 - [ ] Kamera z `OBS_BOUNDS_SCALE_INNER` i filtrem `scale_filter` o rozdzielczości równej prostokątowi kamery: OBS nie skaluje drugi raz.
-- [ ] `sceneItemIndex` 0 = najniższy element (kolejność Tło → Ekran → Kamera).
+- [x] `sceneItemIndex` 0 = najniższy element (kolejność Tło → Ekran → okienko kamery) — potwierdzone na OBS 2026-12-11.
 - [ ] `GetInputPropertiesListPropertyItems` dla `monitor_id`, `video_device_id`, `device_id`: postać `itemName` i `itemValue`, oznaczenie monitora głównego w `itemName` (szukam „Primary”/„główny”).
 - [ ] `GetSpecialInputs` i wyciszanie „Dźwięk pulpitu” / „Mikrofon/AUX”: w kolekcji z `live instaluj` tych wejść nie powinno być wcale.
 - [ ] `InputVolumeMeters`: trzecia liczba kanału (szczyt przed suwakiem) rośnie przy mówieniu; próg ciszy 0,0001 (−80 dB).
@@ -235,6 +299,30 @@ Nazwy poniżej pochodzą ze źródeł OBS 33.0.3 i obs-websocket 5.7.6 (sprawdzo
 - [ ] `color_source_v3`: `color` jako 0xAABBGGRR, `width`/`height`.
 - [ ] `scale_filter`: `sampling: "lanczos"`, `resolution: "WxH"`.
 - [ ] Zaokrąglone rogi kamery: filtr maski obrazem (`mask_filter`) — nazwy pól i plik maski do ustalenia; dziś narzędzie rogów w OBS nie nakłada.
+
+**Plik kamery (wtyczka Source Record 0.5.0)** — kod powstał z lektury źródeł wtyczki i obs-websocket. Próba na OBS z 2026-12-11 potwierdziła tylko punkty oznaczone [x]:
+- [x] Paczka `source-record-0.5.0-windows-OBS33.zip` (w środku `plugins\source-record\source-record.dll` i `data\`) rozpakowana do `C:\OBS-BudujemyAI\` wczytuje się w OBS 33.0.3 w trybie przenośnym bez włączania ręcznie (dziennik: `[Source Record] loaded version 0.5.0`).
+- [x] Windows nie blokuje niepodpisanej biblioteki wtyczki (Smart App Control wyłączony).
+- [x] Drugie źródło tej samej kamery w OBS NIE działa: dostaje planszę NVIDIA Broadcast (rozmiar 2560×1440 zachowany, pierwsza „Kamera” działa dalej). FFmpeg jako osobny program dostaje prawdziwy obraz. Stąd budowa z jedną kamerą i sceną pośrednią.
+- [x] Scena pośrednia z filtrem `scale_filter` (lanczos) podaje `sourceWidth`×`sourceHeight` = rozmiar filtra (480×270) i wygląda jak okienko z filtrem na samej kamerze (zbliżenia przyjęte przez Daniela 2026-12-11, obraz OBS 1920×1080).
+- [ ] Przeróbka starej budowy przez `live przygotuj` na prawdziwej scenie: `RemoveSceneItem`, zdjęcie filtra ze źródła, `CreateScene`/`CreateSceneItem` ze sceną jako źródłem, kolejność i blokada — kadr na `live zrzut` jak przed przeróbką (przy włączonej kamerze).
+- [ ] Źródło „Kamera” w scenie pośredniej z `OBS_BOUNDS_STRETCH` na cały obraz OBS: przy obrazie innym niż 16:9 (układ „obszar”, np. 2552×1000) filtr skali sceny przywraca proporcje kamery — okienko nie jest spłaszczone ani rozciągnięte (`live zrzut`).
+- [ ] Po zmianie układu (`SetVideoSettings`) scena pośrednia ma nowy rozmiar obrazu OBS, a okienko wygląda poprawnie od razu, bez restartu OBS.
+- [ ] Źródło „Kamera” ma obraz także wtedy, gdy okienko w scenie „Szkolenie” jest wyłączone (kamera wyłączona w kadrze) — plik kamery nagrywa prawdziwe klatki; `sourceWidth`/`sourceHeight` elementu w scenie pośredniej > 0.
+- [ ] Filtr „Zapis kamery” na źródle „Kamera” nie zmienia wyglądu okienka (zgłoszenie autora o ciemniejszym obrazie dotyczyło macOS) — porównać `live zrzut` w trakcie nagrania i bez.
+- [ ] `CreateSourceFilter` z `source_record_filter` przyjmuje ustawienia z `ustawieniaFiltra` (`src\zapis-kamery.js`); 1 s między założeniem filtra a startem nagrania wystarcza wtyczce.
+- [ ] `record_mode: 3`: plik kamery rusza i kończy się razem z nagraniem OBS — także po `StopRecord` od strażnika i przy nagraniu w trakcie transmisji (filtr założony przed transmisją).
+- [ ] Dźwięk w plikach OBS zaczyna się w czasie 0 pliku czy kilkanaście ms później (`start_time` w ffprobe) — pomiar uwzględnia oba przypadki.
+- [ ] Wyjście wtyczki nazywa się jak filtr: `GetOutputStatus` i `GetOutputSettings` z `outputName: "Zapis kamery"` działają (`outputSettings.path` = ścieżka pliku), a po końcu nagrania wyjście znika (ile to trwa; narzędzie czeka do 15 s).
+- [ ] Nazwa pliku: `RRRR-MM-DD GG-MM-SS.kamera.mp4` w folderze nagrań; jak często znacznik jest o sekundę późniejszy niż w głównym pliku; zmiana nazwy zaraz po zniknięciu wyjścia się udaje (plik zamknięty).
+- [ ] Koder: w dzienniku OBS blok `[obs-nvenc: 'Zapis kamery'] settings:` z CQP, 2560×1440, klatką kluczową co 30 klatek, bez „falling back” (koder na teksturze działa na własnym widoku wtyczki); nazwy pól `rate_control`, `cqp`, `keyint_sec`, `preset`, `tuning`, `multipass`, `profile`, `bf`, `lookahead`, `adaptive_quantization` przyjęte. Rozmiar pliku na godzinę → `cqp` 27 po próbie 2026-12-11 (ok. 19–20 Mb/s, ok. 9 GB na godzinę; przy 21 było 35 Mb/s).
+- [ ] Dźwięk: `different_audio: true`, `audio_track: 1` daje w pliku kamery ten sam dźwięk co ścieżka 1 głównego nagrania (AAC 48 kHz).
+- [ ] Pomiar: przesunięcie startu (spodziewane 0,1–0,5 s), współczynnik korelacji na prawdziwym dźwięku ≥ 0,8 (pewność „wysoka”), dryf ≈ 0, długość kamery ≈ długość głównego − przesunięcie; mniej niż 5% powtórzonych klatek w pliku kamery.
+- [ ] Obraz: klatki pliku kamery zgadzają się w czasie z okienkiem kamery w głównym nagraniu (to samo źródło, więc powinny) — różnica do 34 ms.
+- [ ] Obciążenie: klatki opóźnione i pominięte (`GetStats`, dziennik OBS) oraz koder karty (`nvidia-smi`, 2 sesje) z plikiem kamery i bez (punkt odniesienia bez pliku kamery z 2026-12-11: koder 9–16%, 0 klatek pominiętych); koszt sceny pośredniej, gdy nic się nie nagrywa.
+- [ ] `RemoveSourceFilter` po zamknięciu pliku nie zawiesza OBS; zmiana układu (`SetVideoSettings`) po zdjęciu filtra przechodzi i następne nagranie ma plik kamery; w dzienniku nie ma „Number of remaining views”.
+- [ ] `ffprobe` i `ffmpeg` z PATH są widoczne dla aplikacji uruchomionej skrótem z Pulpitu (pomiar po Stop trwa kilka sekund).
+- [ ] OBS z wtyczką zamyka się czysto (Plik → Zakończ; pusty folder `.sentinel`, bez pytania o tryb awaryjny przy następnym starcie); w trybie awaryjnym OBS nie wczytuje wtyczek — `live` wtedy ostrzega „OBS nie ma wtyczki”.
 
 **Pliki konfiguracji**
 - [ ] OBS czyta `portable_mode.txt` i `disable_updater.txt` z folderu głównego przy starcie z `bin\64bit`.

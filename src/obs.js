@@ -320,11 +320,11 @@ export class KlientObs {
 
   /**
    * Jak zadanie(), ale odmowa OBS o wskazanym kodzie zwraca `null` zamiast błędu (np. „nie znaleziono”).
-   * @param {string} typ @param {object} [dane] @param {number[]} [kody]
+   * @param {string} typ @param {object} [dane] @param {number[]} [kody] @param {{limitMs?: number}} [o]
    */
-  async zadanieLubNull(typ, dane, kody = [STATUS.ResourceNotFound]) {
+  async zadanieLubNull(typ, dane, kody = [STATUS.ResourceNotFound], o = {}) {
     try {
-      return await this.zadanie(typ, dane);
+      return await this.zadanie(typ, dane, o);
     } catch (e) {
       if (e instanceof BladObs && e.kod === 'ZADANIE_ODRZUCONE' && kody.includes(e.status)) return null;
       throw e;

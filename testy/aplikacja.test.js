@@ -17,6 +17,7 @@ import { CSP, obsluzZadanie, plikDlaAdresu } from '../aplikacja/glowny/protokol.
 import { plikIco } from '../aplikacja/zasoby/generuj-ikone.mjs';
 import { NAZWY } from '../src/scena.js';
 import { czytajUstawienia } from '../src/ustawienia.js';
+import { ZAPIS } from '../src/zapis-kamery.js';
 import { AtrapaObs } from './pomoc/atrapa-obs.js';
 import { kontekstTestowy } from './pomoc/kontekst.js';
 
@@ -171,6 +172,20 @@ test('Stop kończy też nagranie zaczęte osobno (samo „live stop” by je zos
   assert.deepEqual(nic.linie, []);
 });
 
+test('Stop z plikiem kamery: linie o obu plikach; plik kamery ma nazwę nagrania', async (t) => {
+  const { atrapa, k } = await gotowyDoStartu(t);
+  atrapa.stan.zapisKamery.nazwaPozniejS = 1;
+  const n = await S.nagraj(k);
+  assert.equal(n.ok, true, JSON.stringify(n));
+  assert.ok(n.linie.some((l) => /^Plik kamery: nagrywa/.test(l)), n.linie.join('\n'));
+  const stop = await S.zatrzymaj(k);
+  assert.equal(stop.ok, true, JSON.stringify(stop));
+  assert.deepEqual(stop.ostrzezenia, []);
+  assert.deepEqual(stop.linie.map((l) => l.replace(/: .*[\\/]/, ': ')), ['Nagranie zakończone: 2026-11-25 12-00-00.mkv.', 'Plik kamery: 2026-11-25 12-00-00.kamera.mp4.']);
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 0, 'po Stop filtra zapisu nie ma');
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
 test('Stop bez OBS: wynik „OBS nie działa” ze wskazówką', async (t) => {
   const { k } = kontekst(t, null, { proces: false });
   const w = await S.zatrzymaj(k);
@@ -297,6 +312,35 @@ test('MonitorObs: transmisja i nagranie — czas, bitrate z przyrostu bajtów, z
   assert.equal(o.plakietka.polaczenie.tekst, 'Połączenie z YouTube: dobre');
   assert.equal(o.linie.length, 2);
   assert.equal(m.klient.polaczony, true, 'jedno stałe połączenie');
+  assert.equal(atrapa.liczbaPolaczen, 1);
+});
+
+test('MonitorObs: plik kamery obok nagrania — pole w migawce i linia w oknie głównym; plakietka bez zmian', async (t) => {
+  const atrapa = await zAtrapa(t, {
+    przygotuj: (s) => { Object.assign(s.nagranie, { aktywne: true, startMs: Date.now() - 5_000, bajty: 1024 * 1024 }); },
+  });
+  const { k } = kontekst(t, atrapa);
+  const m = monitorTestowy(k, { t: 1_000 });
+  t.after(() => m.zamknij());
+  let w = await m.krok();
+  assert.equal(w.nagranie.plikKamery, false, 'nagranie bez wyjścia wtyczki');
+  const bez = opisMigawki(w);
+  assert.equal(bez.linie.length, 1);
+
+  atrapa.stan.zapisKamery.wyjscie = { nazwa: ZAPIS.filtr, zrodlo: ZAPIS.zrodlo, sciezka: 'x', aktywne: true, znikaO: 0 };
+  w = await m.krok();
+  assert.equal(w.nagranie.plikKamery, true);
+  const o = opisMigawki(w);
+  assert.deepEqual(o.linie.map((l) => l.split(':')[0]), ['Nagranie', 'Plik kamery']);
+  assert.deepEqual(o.plakietka, { ...bez.plakietka, czas: o.plakietka.czas }, 'plakietka taka sama jak bez pliku kamery');
+  assert.deepEqual(atrapa.zadaniaTypu('GetOutputStatus').map((z) => z.dane), [{ outputName: ZAPIS.filtr }, { outputName: ZAPIS.filtr }]);
+
+  // nagranie skończone: monitor nie pyta już o wyjście wtyczki
+  atrapa.stan.nagranie.aktywne = false;
+  atrapa.stan.zapisKamery.wyjscie = null;
+  w = await m.krok();
+  assert.deepEqual([w.nagranie.trwa, w.nagranie.plikKamery], [false, false]);
+  assert.equal(atrapa.zadaniaTypu('GetOutputStatus').length, 2);
   assert.equal(atrapa.liczbaPolaczen, 1);
 });
 

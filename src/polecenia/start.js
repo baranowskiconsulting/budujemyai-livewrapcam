@@ -1,6 +1,7 @@
 // live start --potwierdzam [--nagrywaj] — zaczyna transmisję. Bez flagi potwierdzenia ODMAWIA, zanim cokolwiek zrobi:
 // transmisja z YouTube rusza sama, gdy koder zacznie nadawać, i może być publiczna.
 
+import { potwierdzStartZapisu, zacznijZapisKamery } from '../nagranie.js';
 import { SUBSKRYPCJE } from '../obs.js';
 import { czekajAz, zObs } from '../polaczenie.js';
 import { decybele, kontrolaPrzedStartem } from '../scena.js';
@@ -53,6 +54,11 @@ export async function wykonaj(arg, k) {
     const straznik = await k.uruchomStraznika({ limitMin: limitGodzin * 60 });
     if (straznik.czuwa === false) return { ...odmowaStraznika(straznik), ostrzezenia: kontrola.ostrzezenia };
 
+    // Filtr zapisu kamery zakładamy PRZED transmisją (także bez --nagrywaj: nagranie może dojść w trakcie), bo
+    // w trakcie transmisji narzędzie filtra już nie zakłada ani nie zdejmuje (nagranie zaczęte w trakcie transmisji,
+    // która ruszyła bez filtra, nie dostanie pliku kamery). Zdejmuje go „live stop”, gdy nic już nie trwa.
+    const zapis = await zacznijZapisKamery(k, klient, ustawienia);
+
     await klient.zadanie('StartStream');
     const ruszyla = await czekajAz(k, async () => (await klient.zadanie('GetStreamStatus')).outputActive, 20000);
     if (!ruszyla) {
@@ -72,10 +78,14 @@ export async function wykonaj(arg, k) {
       if ((await klient.zadanie('GetRecordStatus')).outputActive) {
         linie.push('Nagranie lokalne już trwało — zostawiam je.');
       } else {
+        ostrzezenia.push(...zapis.ostrzezenia);
         await klient.zadanie('StartRecord');
         if (await czekajAz(k, async () => (await klient.zadanie('GetRecordStatus')).outputActive, 10000)) {
           nagranieZeStartu = true;
           linie.push('Nagranie lokalne: trwa.');
+          const kamera = await potwierdzStartZapisu(k, klient, zapis);
+          linie.push(...kamera.linie);
+          ostrzezenia.push(...kamera.ostrzezenia);
         } else {
           ostrzezenia.push('Transmisja ruszyła, ale OBS nie zaczął nagrywać w 10 s. Sprawdź okno OBS.');
         }

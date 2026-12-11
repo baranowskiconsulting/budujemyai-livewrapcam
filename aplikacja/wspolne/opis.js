@@ -44,6 +44,7 @@ export function opisMigawki(m) {
   const linie = [];
   if (naZywo) linie.push(`Transmisja: TRWA ${czasTekst(tr.czasMs)}, ${plakietka.bitrate}, zgubione ${plakietka.zgubione}.`);
   if (ng.trwa) linie.push(`Nagranie: TRWA ${czasTekst(ng.czasMs)}, ${rozmiarTekst(ng.bajty)}${ng.wstrzymane ? ' (wstrzymane)' : ''}.`);
+  if (ng.trwa && ng.plikKamery) linie.push('Plik kamery: nagrywa się obok.');
   if (m.polaczenie === 'utracone') linie.push('Brak kontaktu z OBS — pokazuję ostatnie wartości.');
   return {
     obs: { ...stanObs(m), moznaUruchomic: m.obs.moznaUruchomic, odpowiada: m.obs.stan === 'odpowiada' },

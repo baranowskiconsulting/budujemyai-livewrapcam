@@ -1,5 +1,7 @@
 // live probka — krótkie nagranie lokalne tym samym koderem co transmisja, do oceny ostrości bez YouTube.
+// Tak jak każde nagranie zapisuje też plik samej kamery (src/nagranie.js).
 
+import { potwierdzStartZapisu, zacznijZapisKamery, zakonczNagranie } from '../nagranie.js';
 import { czekajAz, zObs } from '../polaczenie.js';
 import { kontrolaObrazu, WSKAZOWKA_OBRAZU } from '../scena.js';
 import { czytajUstawienia } from '../ustawienia.js';
@@ -32,34 +34,41 @@ export async function ostrzezenieOKoderze(klient) {
 
 export async function wykonaj(arg, k) {
   const sekundy = arg.sekundy ?? 30;
+  const ustawienia = czytajUstawienia(k.s.ustawienia);
   return zObs(k, async (klient) => {
     if ((await klient.zadanie('GetRecordStatus')).outputActive) {
       throw new BladLive('NAGRANIE_TRWA', 'Nagranie już trwa — próbka by je przerwała.', { wskazowka: 'Zakończ nagranie („live nagraj-stop”) i powtórz.' });
     }
-    const obraz = await kontrolaObrazu(klient, czytajUstawienia(k.s.ustawienia));
+    const obraz = await kontrolaObrazu(klient, ustawienia);
     if (obraz) throw new BladLive('ZLY_OBRAZ', `Nie nagrywam próbki: ${obraz}`, { wskazowka: WSKAZOWKA_OBRAZU });
     const ostrzezenia = [];
     const oKoderze = await ostrzezenieOKoderze(klient);
     if (oKoderze) ostrzezenia.push(oKoderze);
 
+    const zapis = await zacznijZapisKamery(k, klient, ustawienia);
+    ostrzezenia.push(...zapis.ostrzezenia);
     await klient.zadanie('StartRecord');
     if (!await czekajAz(k, async () => (await klient.zadanie('GetRecordStatus')).outputActive, 10000)) {
       throw new BladLive('NAGRANIE_NIE_RUSZYLO', 'OBS nie zaczął nagrywać w 10 s.', { wskazowka: 'Sprawdź okno OBS — może pokazywać błąd kodera albo folderu nagrań.' });
     }
-    let sciezka = null;
+    const start = k.teraz();
+    let koniec = null;
     try {
-      await k.czekaj(sekundy * 1000);
+      const kamera = await potwierdzStartZapisu(k, klient, zapis);
+      ostrzezenia.push(...kamera.ostrzezenia);
+      await k.czekaj(Math.max(0, sekundy * 1000 - (k.teraz() - start)));
     } finally {
       // nagranie kończymy zawsze, także gdy czekanie zostało przerwane
-      sciezka = (await klient.zadanie('StopRecord')).outputPath ?? null;
+      koniec = await zakonczNagranie(k, klient);
     }
-    await czekajAz(k, async () => !(await klient.zadanie('GetRecordStatus')).outputActive, 15000);
+    ostrzezenia.push(...koniec.ostrzezenia);
     return {
       ok: true,
-      komunikat: `Próbka ${sekundy} s nagrana: ${sciezka ?? '(OBS nie podał ścieżki)'}.`,
+      komunikat: `Próbka ${sekundy} s nagrana: ${koniec.plik ?? '(OBS nie podał ścieżki)'}.`,
+      linie: koniec.linie,
       ostrzezenia,
       wskazowka: 'Obejrzyj plik w odtwarzaczu Windows na pełnym ekranie; ustawienia kodera, które naprawdę zadziałały, są w dzienniku OBS (Pomoc → Pliki dziennika).',
-      dane: { plik: sciezka, sekundy },
+      dane: { plik: koniec.plik, plikKamery: koniec.plikKamery, sekundy },
     };
   });
 }

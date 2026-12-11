@@ -7,7 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { uruchom } from '../src/live.js';
+import { FORMAT_OPISU } from '../src/para.js';
 import { NAZWY } from '../src/scena.js';
+import { ZAPIS } from '../src/zapis-kamery.js';
 import { AtrapaObs, PNG_1X1 } from './pomoc/atrapa-obs.js';
 import { kontekstTestowy } from './pomoc/kontekst.js';
 
@@ -140,7 +142,14 @@ test('przygotuj buduje scenę: obraz 2560×1440@30, źródła, urządzenia, kadr
   const st = atrapa.stan;
   assert.deepEqual(st.wideo, { baseWidth: 2560, baseHeight: 1440, outputWidth: 2560, outputHeight: 1440, fpsNumerator: 30, fpsDenominator: 1 });
   assert.equal(st.programowa, NAZWY.scena);
-  assert.deepEqual(st.elementy.get(NAZWY.scena).map((e) => e.sourceName), [NAZWY.tlo, NAZWY.ekran, NAZWY.kamera, NAZWY.mikrofon]);
+  // od spodu: tło, ekran, okienko kamery (scena pośrednia); mikrofon bez obrazu. Sama „Kamera” leży w scenie okienka.
+  assert.deepEqual(st.elementy.get(NAZWY.scena).map((e) => e.sourceName), [NAZWY.tlo, NAZWY.ekran, NAZWY.okienko, NAZWY.mikrofon]);
+  const wOkienku = st.elementy.get(NAZWY.okienko);
+  assert.deepEqual(wOkienku.map((e) => e.sourceName), [NAZWY.kamera]);
+  const tk = wOkienku[0].sceneItemTransform;
+  assert.deepEqual([tk.positionX, tk.positionY, tk.boundsType, tk.boundsWidth, tk.boundsHeight], [0, 0, 'OBS_BOUNDS_STRETCH', 2560, 1440], 'kamera wypełnia obraz OBS');
+  assert.ok(wOkienku[0].sceneItemLocked && wOkienku[0].sceneItemEnabled);
+  assert.equal(st.wejscia.get(NAZWY.kamera).filtry.size, 0, 'źródło kamery bez filtrów — pełny obraz dla pliku kamery');
   assert.equal(st.wejscia.get(NAZWY.tlo).inputKind, 'color_source_v3');
   assert.equal(st.wejscia.get(NAZWY.ekran).inputSettings.method, 2);
   assert.equal(st.wejscia.get(NAZWY.ekran).inputSettings.monitor_id, '\\\\?\\DISPLAY#GSM5B09#atrapa');
@@ -150,10 +159,10 @@ test('przygotuj buduje scenę: obraz 2560×1440@30, źródła, urządzenia, kadr
   // cały monitor 2560×1080: ekran od (0, 0) bez przycięcia, kamera na cały pas 360 px (526×296)
   const ekran = element(atrapa, NAZWY.ekran).sceneItemTransform;
   assert.deepEqual([ekran.positionX, ekran.positionY, ekran.cropLeft, ekran.cropTop, ekran.cropRight, ekran.cropBottom], [0, 0, 0, 0, 0, 0]);
-  const kamera = element(atrapa, NAZWY.kamera).sceneItemTransform;
+  const kamera = element(atrapa, NAZWY.okienko).sceneItemTransform;
   assert.deepEqual([kamera.positionX, kamera.positionY, kamera.boundsWidth, kamera.boundsHeight, kamera.boundsType], [2002, 1112, 526, 296, 'OBS_BOUNDS_SCALE_INNER']);
-  assert.deepEqual(st.wejscia.get(NAZWY.kamera).filtry.get(NAZWY.filtrSkali), { filterKind: 'scale_filter', filterSettings: { resolution: '526x296', sampling: 'lanczos' } });
-  assert.ok([NAZWY.tlo, NAZWY.ekran, NAZWY.kamera].every((n) => element(atrapa, n).sceneItemLocked));
+  assert.deepEqual(st.filtryScen.get(NAZWY.okienko).get(NAZWY.filtrSkali), { filterKind: 'scale_filter', filterSettings: { resolution: '526x296', sampling: 'lanczos' } });
+  assert.ok([NAZWY.tlo, NAZWY.ekran, NAZWY.okienko].every((n) => element(atrapa, n).sceneItemLocked));
 
   // dźwięk: pulpit i globalny mikrofon wyciszone, dźwięk kamery wyciszony, mikrofon BRIO włączony
   assert.equal(st.wejscia.get('Dźwięk pulpitu').inputMuted, true);
@@ -167,6 +176,7 @@ test('przygotuj buduje scenę: obraz 2560×1440@30, źródła, urządzenia, kadr
   assert.equal(drugi.ok, true);
   assert.deepEqual(drugi.dane.zmiany, []);
   assert.equal(st.elementy.get(NAZWY.scena).length, 4);
+  assert.equal(st.elementy.get(NAZWY.okienko).length, 1);
   assert.ok(!atrapa.typyZadan.includes('GetStreamServiceSettings'));
 });
 
@@ -190,7 +200,7 @@ test('obszar --z-localcam: przycięcie 0/32/8/48, pas 440 px, kamera 676×380; p
   assert.deepEqual(w.dane.obszar, { x: 0, y: 32, w: 2552, h: 1000 });
   const e = element(atrapa, NAZWY.ekran).sceneItemTransform;
   assert.deepEqual([e.positionX, e.positionY, e.cropLeft, e.cropTop, e.cropRight, e.cropBottom, e.scaleX, e.scaleY], [4, 0, 0, 32, 8, 48, 1, 1]);
-  const kam = element(atrapa, NAZWY.kamera).sceneItemTransform;
+  const kam = element(atrapa, NAZWY.okienko).sceneItemTransform;
   assert.deepEqual([kam.positionX, kam.positionY, kam.boundsWidth, kam.boundsHeight], [1854, 1030, 676, 380]);
 
   assert.deepEqual(fs.readFileSync(k.s.localcam), przed);
@@ -243,10 +253,11 @@ test('obszar: kamera S pośrodku, potem bez kamery i z powrotem; obszar zostaje 
 
   const w = await live(k, 'obszar', '--kamera', 'S', '--pozycja', 'srodek');
   assert.equal(w.ok, true, JSON.stringify(w));
-  const kam = element(atrapa, NAZWY.kamera).sceneItemTransform;
+  const kam = element(atrapa, NAZWY.okienko).sceneItemTransform;
   // S: 1000/5 = 200 → 356×200; x = (2560 − 356)/2 = 1102; y = 1000 + (440 − 200)/2 = 1120
   assert.deepEqual([kam.positionX, kam.positionY, kam.boundsWidth, kam.boundsHeight], [1102, 1120, 356, 200]);
-  assert.deepEqual(atrapa.stan.wejscia.get(NAZWY.kamera).filtry.get(NAZWY.filtrSkali).filterSettings.resolution, '356x200');
+  assert.deepEqual(atrapa.stan.filtryScen.get(NAZWY.okienko).get(NAZWY.filtrSkali).filterSettings.resolution, '356x200');
+  assert.equal(atrapa.stan.wejscia.get(NAZWY.kamera).filtry.size, 0);
   const e = element(atrapa, NAZWY.ekran).sceneItemTransform;
   assert.deepEqual([e.positionX, e.positionY, e.cropTop], [4, 0, 32]);
   const zapis = JSON.parse(fs.readFileSync(k.s.ustawienia, 'utf8'));
@@ -254,9 +265,9 @@ test('obszar: kamera S pośrodku, potem bez kamery i z powrotem; obszar zostaje 
   assert.deepEqual(zapis.obszar, { x: 0, y: 32, w: 2552, h: 1000 });
 
   await live(k, 'obszar', '--bez-kamery');
-  assert.equal(element(atrapa, NAZWY.kamera).sceneItemEnabled, false);
+  assert.equal(element(atrapa, NAZWY.okienko).sceneItemEnabled, false);
   await live(k, 'obszar', '--z-kamera');
-  assert.equal(element(atrapa, NAZWY.kamera).sceneItemEnabled, true);
+  assert.equal(element(atrapa, NAZWY.okienko).sceneItemEnabled, true);
 
   assert.equal((await live(k, 'obszar', '--pozycja', 'gora')).kod, 'ZLE_ARGUMENTY');
   assert.equal((await live(k, 'obszar', '--bez-kamery', '--z-kamera')).kod, 'ZLE_ARGUMENTY');
@@ -401,6 +412,245 @@ test('probka: krótkie nagranie lokalne, potem stop; ostrzega, gdy nagranie ma w
   atrapa.stan.nagranie.aktywne = true;
   assert.equal((await live(k, 'probka')).kod, 'NAGRANIE_TRWA');
   assert.equal((await live(k, 'probka', '--sekundy', '1')).kod, 'ZLE_ARGUMENTY');
+});
+
+// ---------------------------------------------------------------------------------------------
+// plik kamery obok nagrania (wtyczka Source Record w atrapie; ffprobe i ffmpeg udawane)
+
+const opisPary = (plik) => JSON.parse(fs.readFileSync(plik, 'utf8'));
+
+test('nagraj i nagraj-stop z plikiem kamery: dwa pliki o wspólnej nazwie i opis .kamera.json z przesunięciem', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+  atrapa.stan.zapisKamery.nazwaPozniejS = 1; // wtyczka nadaje nazwę sekundę później niż OBS
+
+  const n = await live(k, 'nagraj');
+  assert.equal(n.ok, true, JSON.stringify(n));
+  assert.deepEqual(n.ostrzezenia, []);
+  assert.ok(n.linie.includes('Plik kamery: nagrywa (2026-11-25 12-00-01.kamera.mp4).'), n.linie.join('\n'));
+  assert.equal(n.dane.kameraNagrywa, true);
+  assert.match((await live(k, 'stan')).linie.join('\n'), /Plik kamery: NAGRYWA\./);
+
+  const stop = await live(k, 'nagraj-stop');
+  assert.equal(stop.ok, true, JSON.stringify(stop));
+  assert.deepEqual(stop.ostrzezenia, []);
+  const kamera = path.join(k.s.nagrania, '2026-11-25 12-00-00.kamera.mp4');
+  assert.equal(stop.dane.plikKamery, kamera);
+  assert.equal(stop.dane.plik, path.join(k.s.nagrania, '2026-11-25 12-00-00.mkv'));
+  assert.deepEqual(stop.linie, [`Plik kamery: ${kamera} (zaczyna się 233 ms po głównym nagraniu; opis: 2026-11-25 12-00-00.kamera.json).`]);
+  assert.deepEqual(fs.readdirSync(k.s.nagrania).sort(), ['2026-11-25 12-00-00.kamera.json', '2026-11-25 12-00-00.kamera.mp4', '2026-11-25 12-00-00.mkv']);
+  const o = opisPary(path.join(k.s.nagrania, '2026-11-25 12-00-00.kamera.json'));
+  assert.equal(o.format, FORMAT_OPISU);
+  assert.deepEqual([o.glowny.plik, o.kamera.plik, o.kamera.nazwaZObs], ['2026-11-25 12-00-00.mkv', '2026-11-25 12-00-00.kamera.mp4', '2026-11-25 12-00-01.kamera.mp4']);
+  assert.deepEqual([o.przesuniecieMs, o.metoda, o.pewnosc, o.kamera.szer, o.kamera.wys], [233, 'dzwiek', 'wysoka', 2560, 1440]);
+  assert.match((await live(k, 'stan')).linie.join('\n'), /Plik kamery: gotowy \(źródło 2560×1440\)\./);
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('trzy nagrania jedno po drugim: pary się nie mylą, nic nie jest nadpisane', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+  for (const [czas, pozniej] of [['2026-12-11 10-00-00', 1], ['2026-12-11 10-00-03', 0], ['2026-12-11 10-00-05', 1]]) {
+    atrapa.stan.czasNagrania = czas;
+    atrapa.stan.zapisKamery.nazwaPozniejS = pozniej;
+    assert.equal((await live(k, 'nagraj')).ok, true);
+    const stop = await live(k, 'nagraj-stop');
+    assert.deepEqual(stop.ostrzezenia, []);
+    assert.equal(stop.dane.plikKamery, path.join(k.s.nagrania, `${czas}.kamera.mp4`));
+  }
+  assert.deepEqual(fs.readdirSync(k.s.nagrania).sort(), ['00', '03', '05'].flatMap((s) => [`2026-12-11 10-00-${s}.kamera.json`, `2026-12-11 10-00-${s}.kamera.mp4`, `2026-12-11 10-00-${s}.mkv`]));
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('kłopot z plikiem kamery to tylko ostrzeżenie: wtyczka nie ruszyła, brak wtyczki, brak ffmpeg — nagranie zawsze przechodzi', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+
+  // 1. wtyczka nie zaczęła pliku
+  atrapa.stan.zapisKamery.nieRusza = true;
+  const n = await live(k, 'nagraj');
+  assert.equal(n.ok, true, JSON.stringify(n));
+  assert.equal(atrapa.stan.nagranie.aktywne, true);
+  assert.equal(n.ostrzezenia.length, 1);
+  assert.match(n.ostrzezenia[0], /Plik kamery nie ruszył w 4 s — główne nagranie trwa normalnie/);
+  assert.equal(n.dane.kameraNagrywa, false);
+  assert.ok((await live(k, 'stan')).ostrzezenia.some((o) => /Nagranie trwa bez pliku kamery/.test(o)));
+  const stop = await live(k, 'nagraj-stop');
+  assert.equal(stop.ok, true);
+  assert.match(stop.komunikat, /Nagranie zakończone: .*\.mkv/);
+  assert.equal(stop.dane.plikKamery, null);
+  assert.ok(stop.ostrzezenia.some((o) => /Nie ma pliku kamery do nagrania/.test(o)), stop.ostrzezenia.join('\n'));
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 0, 'filtr i tak zdjęty');
+  atrapa.stan.zapisKamery.nieRusza = false;
+
+  // 2. brak ffmpeg i ffprobe: para powstaje, przesunięcie niezmierzone
+  k.programy.brak = true;
+  atrapa.stan.czasNagrania = '2026-11-25 13-00-00';
+  assert.equal((await live(k, 'nagraj')).ok, true);
+  const bezFfmpeg = await live(k, 'nagraj-stop');
+  assert.equal(bezFfmpeg.ok, true);
+  assert.match(bezFfmpeg.dane.plikKamery, /13-00-00\.kamera\.mp4$/);
+  assert.ok(bezFfmpeg.ostrzezenia.some((o) => /Nie zmierzyłem przesunięcia/.test(o)));
+  assert.equal(opisPary(path.join(k.s.nagrania, '2026-11-25 13-00-00.kamera.json')).metoda, 'brak');
+  k.programy.brak = false;
+
+  // 3. wtyczka zniknęła z OBS (np. tryb awaryjny): ostrzeżenie przy starcie, nagranie trwa
+  atrapa.stan.rodzajeFiltrow = atrapa.stan.rodzajeFiltrow.filter((r) => r !== ZAPIS.rodzajFiltra);
+  atrapa.stan.czasNagrania = '2026-11-25 14-00-00';
+  const bezWtyczki = await live(k, 'nagraj');
+  assert.equal(bezWtyczki.ok, true);
+  assert.match(bezWtyczki.ostrzezenia[0], /Plik kamery nie powstanie: OBS nie ma wtyczki Source Record/);
+  assert.match((await live(k, 'stan')).linie.join('\n'), /Plik kamery: nie będzie zapisywany — OBS nie ma wtyczki Source Record/);
+  const koniec = await live(k, 'nagraj-stop');
+  assert.deepEqual([koniec.ok, koniec.dane.plikKamery, koniec.ostrzezenia], [true, null, []]);
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('OBS odmawia założenia filtra albo milczy przy pliku kamery: nagraj i probka przechodzą, nagranie zawsze kończone', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+
+  // nagraj: OBS odrzuca filtr wtyczki
+  atrapa.odmowy.set('CreateSourceFilter', { code: 607, comment: 'Your specified filter kind is not supported by OBS.' });
+  const n = await live(k, 'nagraj');
+  assert.equal(n.ok, true, JSON.stringify(n));
+  assert.match(n.ostrzezenia[0], /Plik kamery nie powstanie: przygotowanie filtra „Zapis kamery” nie powiodło się/);
+  assert.equal(atrapa.stan.nagranie.aktywne, true);
+  assert.equal((await live(k, 'nagraj-stop')).ok, true);
+  atrapa.odmowy.clear();
+
+  // probka: OBS nie odpowiada na pytanie o ścieżkę pliku kamery — próbka i tak kończy nagranie
+  k.opcjeKlienta = { ...k.opcjeKlienta, limitZadaniaMs: 300 };
+  atrapa.bezOdpowiedzi.add('GetOutputSettings');
+  atrapa.stan.czasNagrania = '2026-11-25 15-00-00';
+  const p = await live(k, 'probka', '--sekundy', '2');
+  assert.equal(p.ok, true, JSON.stringify(p));
+  assert.equal(atrapa.stan.nagranie.aktywne, false, 'nagranie zatrzymane');
+  assert.match(p.dane.plik, /15-00-00\.mkv$/);
+  assert.ok(p.ostrzezenia.some((o) => /Nie sprawdziłem, czy plik kamery ruszył/.test(o)), p.ostrzezenia.join('\n'));
+  // ścieżki z OBS nie było, ale plik kamery znalazł się po nazwie
+  assert.match(p.dane.plikKamery, /15-00-00\.kamera\.mp4$/);
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('probka z plikiem kamery: bez ostrzeżeń, oba pliki i opis; start --nagrywaj: plik kamery nie ruszył — transmisja trwa', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+  atrapa.stan.poziomy[NAZWY.mikrofon] = 0.3;
+  const p = await live(k, 'probka', '--sekundy', '2');
+  assert.equal(p.ok, true, JSON.stringify(p));
+  assert.deepEqual(p.ostrzezenia, []);
+  assert.equal(p.dane.plikKamery, path.join(k.s.nagrania, '2026-11-25 12-00-00.kamera.mp4'));
+  assert.ok(p.linie.some((l) => /^Plik kamery: .*zaczyna się 233 ms po głównym nagraniu/.test(l)), p.linie.join('\n'));
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 0);
+
+  atrapa.stan.zapisKamery.nieRusza = true;
+  atrapa.stan.czasNagrania = '2026-11-25 16-00-00';
+  const w = await live(k, 'start', '--potwierdzam', '--nagrywaj');
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.equal(w.komunikat, 'TRANSMISJA TRWA.');
+  assert.equal(atrapa.stan.transmisja.aktywna, true);
+  assert.equal(atrapa.stan.nagranie.aktywne, true);
+  assert.ok(w.ostrzezenia.some((o) => /Plik kamery nie ruszył/.test(o)), w.ostrzezenia.join('\n'));
+  assert.equal((await live(k, 'stop')).ok, true);
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('nagranie zakończone w trakcie transmisji: przesunięcie odłożone, filtr zostaje; po „live stop” pomiar dokończony i filtr zdjęty', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+  atrapa.stan.poziomy[NAZWY.mikrofon] = 0.3;
+  assert.equal((await live(k, 'start', '--potwierdzam')).ok, true);
+  assert.equal((await live(k, 'nagraj')).ok, true);
+
+  const koniec = await live(k, 'nagraj-stop');
+  assert.equal(koniec.ok, true, JSON.stringify(koniec));
+  assert.deepEqual(koniec.ostrzezenia, []);
+  assert.ok(koniec.linie.some((l) => /przesunięcie zmierzę po końcu transmisji/.test(l)), koniec.linie.join('\n'));
+  assert.ok(koniec.linie.some((l) => /Transmisja trwa dalej/.test(l)));
+  const plikOpisu = path.join(k.s.nagrania, '2026-11-25 12-00-00.kamera.json');
+  assert.deepEqual([opisPary(plikOpisu).metoda, opisPary(plikOpisu).przesuniecieMs], ['odlozone', null]);
+  assert.equal(k.programy.wywolania.some((x) => x.program === 'ffmpeg'), false, 'w trakcie transmisji bez dekodowania dźwięku');
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 1, 'transmisja trwa — filtra nie ruszamy');
+
+  const stop = await live(k, 'stop');
+  assert.equal(stop.ok, true, JSON.stringify(stop));
+  assert.deepEqual(stop.ostrzezenia, []);
+  assert.ok(stop.linie.some((l) => /^Zaległa para: Plik kamery: .*zaczyna się 233 ms po głównym nagraniu/.test(l)), stop.linie.join('\n'));
+  assert.deepEqual([opisPary(plikOpisu).metoda, opisPary(plikOpisu).przesuniecieMs], ['dzwiek', 233]);
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 0);
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('nagranie zatrzymane poza „live” (strażnik, przycisk w OBS): następne „nagraj-stop” zdejmuje filtr i dopasowuje zaległą parę', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+  atrapa.stan.zapisKamery.nazwaPozniejS = 1;
+  assert.equal((await live(k, 'nagraj')).ok, true);
+  // strażnik kończy nagranie samym StopRecord — wtyczka zamyka swój plik razem z nim
+  atrapa.stan.nagranie.aktywne = false;
+  atrapa.stan.zapisKamery.wyjscie = null;
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 1, 'filtr został');
+
+  const w = await live(k, 'nagraj-stop');
+  assert.equal(w.ok, true, JSON.stringify(w));
+  assert.equal(w.komunikat, 'Nagranie nie trwa.');
+  assert.deepEqual(w.ostrzezenia, []);
+  assert.equal(atrapa.stan.wejscia.get(ZAPIS.zrodlo).filtry.size, 0);
+  assert.ok(w.linie.some((l) => /^Zaległa para: Plik kamery: .*12-00-00\.kamera\.mp4/.test(l)), w.linie.join('\n'));
+  assert.ok(fs.existsSync(path.join(k.s.nagrania, '2026-11-25 12-00-00.kamera.json')));
+  assert.deepEqual((await live(k, 'nagraj-stop')).linie, [], 'drugi raz nie ma już nic do zrobienia');
+  assert.deepEqual(atrapa.naruszenia, []);
+});
+
+test('sparuj bez OBS: zaległe pary z folderu nagrań, wskazane nagranie od nowa, błędy użycia', async (t) => {
+  const k = kontekstTestowy(t, { proces: false });
+  fs.mkdirSync(k.s.nagrania, { recursive: true });
+  const w = (n) => path.join(k.s.nagrania, n);
+  const dawno = new Date(Date.now() - 60_000);
+  for (const n of ['2026-12-11 10-00-00.mp4', '2026-12-11 10-00-01.kamera.mp4', '2026-12-11 11-00-00.mp4']) {
+    fs.writeFileSync(w(n), 'x');
+    fs.utimesSync(w(n), dawno, dawno);
+  }
+  const wynik = await live(k, 'sparuj');
+  assert.equal(wynik.ok, true, JSON.stringify(wynik));
+  assert.equal(wynik.komunikat, 'Dopasowane pary: 1.');
+  assert.deepEqual(wynik.linie, ['2026-12-11 10-00-00.mp4 + 2026-12-11 10-00-00.kamera.mp4: przesunięcie 233 ms (pewność: wysoka).']);
+  assert.deepEqual(wynik.dane.pary.map((p) => [p.metoda, p.przesuniecieMs]), [['dzwiek', 233]]);
+  assert.equal((await live(k, 'sparuj')).komunikat, 'Nie ma zaległych par: każdy plik kamery ma już swój opis.');
+
+  // wskazane nagranie: pomiar od nowa (np. po zmianie plików); nagranie bez pliku kamery — tylko ostrzeżenie
+  k.programy.media['2026-12-11 10-00-00.kamera.mp4'] = { czasS: 9.5, poczatekS: 0.5 };
+  const ponownie = await live(k, 'sparuj', w('2026-12-11 10-00-00.mp4'));
+  assert.deepEqual(ponownie.dane.pary.map((p) => p.przesuniecieMs), [500]);
+  const bezKamery = await live(k, 'sparuj', w('2026-12-11 11-00-00.mp4'));
+  assert.equal(bezKamery.ok, true);
+  assert.deepEqual(bezKamery.linie, ['2026-12-11 11-00-00.mp4: bez pliku kamery.']);
+  assert.equal(bezKamery.ostrzezenia.length, 1);
+
+  assert.equal((await live(k, 'sparuj', w('nie-ma.mp4'))).kod, 'BRAK_PLIKU');
+  assert.equal((await live(k, 'sparuj', w('2026-12-11 10-00-00.kamera.mp4'))).kod, 'ZLE_ARGUMENTY');
+  assert.equal((await live(k, 'sparuj', 'a', 'b')).kod, 'ZLE_ARGUMENTY');
+});
+
+test('ustawienia wyjść OBS: narzędzie pyta wyłącznie o wyjście wtyczki, i tylko w jednym miejscu kodu', () => {
+  const folder = path.join(REPO, 'src');
+  const trafienia = [];
+  for (const f of fs.readdirSync(folder, { recursive: true }).filter((n) => n.endsWith('.js'))) {
+    for (const [i, wiersz] of fs.readFileSync(path.join(folder, f), 'utf8').split('\n').entries()) {
+      if (/'GetOutputSettings'/.test(wiersz)) trafienia.push(`${f}:${i + 1}: ${wiersz.trim()}`);
+      if (/'CallVendorRequest'/.test(wiersz)) assert.fail(`${f}:${i + 1} woła polecenia wtyczki (zapisują w OBS tryb „nagrywaj zawsze”)`);
+    }
+  }
+  assert.equal(trafienia.length, 1, trafienia.join('\n'));
+  assert.match(trafienia[0], /^zapis-kamery\.js:\d+: .*\{ outputName: ZAPIS\.filtr \}/);
 });
 
 // ---------------------------------------------------------------------------------------------

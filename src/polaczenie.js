@@ -1,6 +1,7 @@
 // src/polaczenie.js — wspólne dla poleceń: kontekst wykonania, połączenie z OBS i polskie opisy sytuacji,
 // w których OBS nie odpowiada („OBS nie działa” kontra „proces działa, ale sterowanie milczy”).
 
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 
 import { znacznikiNieprawidlowegoZamkniecia } from './instalacja.js';
@@ -16,6 +17,7 @@ import { wynikZBledu } from './wynik.js';
  * @property {(ms: number) => Promise<void>} czekaj
  * @property {() => number} teraz czas w ms
  * @property {(o: {limitMin: number}) => Promise<{uruchomiony: boolean, pid?: number, opis: string}>} uruchomStraznika
+ * @property {typeof uruchomProgram} [uruchomProgram] uruchamia ffprobe i ffmpeg (pomiar pliku kamery; testy podmieniają)
  * @property {object} [opcjeKlienta] dodatkowe opcje KlientObs (limity; testy)
  */
 
@@ -27,7 +29,32 @@ export function kontekstDomyslny(env = process.env) {
     czekaj: (ms) => new Promise((r) => setTimeout(r, ms)),
     teraz: () => Date.now(),
     uruchomStraznika: async (o) => (await import('./straznik.js')).uruchomStraznikaWTle(sciezki(env), o),
+    uruchomProgram,
   };
+}
+
+/**
+ * Uruchamia program (ffprobe, ffmpeg) i zbiera jego wyjście. Argumenty idą jako tablica, bez powłoki, więc ścieżki ze
+ * spacjami są bezpieczne. Nie rzuca: `kod: null` znaczy, że program nie ruszył albo został przerwany (pole `blad`).
+ * @param {string} plik nazwa albo ścieżka programu
+ * @param {string[]} argumenty
+ * @param {{limitMs?: number, maxBajtow?: number}} [o]
+ * @returns {Promise<{kod: number|null, stdout: Buffer, stderr: string, blad?: string}>}
+ */
+export function uruchomProgram(plik, argumenty, { limitMs = 60000, maxBajtow = 64 * 1024 * 1024 } = {}) {
+  return new Promise((resolve) => {
+    execFile(plik, argumenty, { encoding: 'buffer', timeout: limitMs, maxBuffer: maxBajtow, windowsHide: true }, (e, stdout, stderr) => {
+      const wynik = { kod: 0, stdout: stdout ?? Buffer.alloc(0), stderr: (stderr ?? Buffer.alloc(0)).toString('utf8') };
+      if (e) {
+        wynik.kod = typeof e.code === 'number' ? e.code : null;
+        if (e.code === 'ENOENT') wynik.blad = `nie znaleziono programu ${plik}`;
+        else if (e.killed) wynik.blad = `program ${plik} nie skończył w ${limitMs} ms`;
+        else if (e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') wynik.blad = `program ${plik} zwrócił za dużo danych`;
+        else wynik.blad = String(e.message ?? e).split('\n')[0];
+      }
+      resolve(wynik);
+    });
+  });
 }
 
 const INSTRUKCJA_MILCZENIA =

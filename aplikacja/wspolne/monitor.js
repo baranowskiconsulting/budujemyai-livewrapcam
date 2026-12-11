@@ -8,7 +8,8 @@ import fs from 'node:fs';
 
 import { BladObs, rozpoznajObs } from '../../src/obs.js';
 import { wynikBezObs } from '../../src/polaczenie.js';
-import { czytajHaslo } from '../../src/ustawienia.js';
+import { czytajHaslo, czytajUstawienia } from '../../src/ustawienia.js';
+import { wyjscieZapisu } from '../../src/zapis-kamery.js';
 
 /**
  * @typedef {object} Migawka
@@ -16,13 +17,14 @@ import { czytajHaslo } from '../../src/ustawienia.js';
  * @property {{stan: string, kod?: string, komunikat: string, wskazowka?: string, moznaUruchomic: boolean}} obs
  * @property {'jest'|'utracone'|'brak'} polaczenie 'utracone' = coś trwało, a kontakt z OBS urwał się (ostatnie wartości)
  * @property {{trwa: boolean, czasMs: number, kbps: number|null, zgubione: number, wszystkie: number, laczyPonownie: boolean, przeciazenie: number}} transmisja
- * @property {{trwa: boolean, czasMs: number, bajty: number, wstrzymane: boolean}} nagranie
+ * @property {{trwa: boolean, czasMs: number, bajty: number, wstrzymane: boolean, plikKamery: boolean}} nagranie
+ *   `plikKamery` = obok nagrania zapisuje się osobny plik kamery (wyjście wtyczki Source Record działa)
  * @property {boolean} cosTrwa
  */
 
 const NIC_NIE_TRWA = Object.freeze({
   transmisja: Object.freeze({ trwa: false, czasMs: 0, kbps: null, zgubione: 0, wszystkie: 0, laczyPonownie: false, przeciazenie: 0 }),
-  nagranie: Object.freeze({ trwa: false, czasMs: 0, bajty: 0, wstrzymane: false }),
+  nagranie: Object.freeze({ trwa: false, czasMs: 0, bajty: 0, wstrzymane: false, plikKamery: false }),
 });
 
 export class MonitorObs {
@@ -59,7 +61,7 @@ export class MonitorObs {
   async krok() {
     const { s, czyProcesDziala, teraz, opcjeKlienta } = this.o;
     const t = teraz();
-    let tr, ng;
+    let tr, ng, kamera = null;
     // Dwie próby: gdy stare połączenie urwało się między odczytami, druga łączy od nowa i rozpoznaje stan OBS.
     for (let proba = 0; ; proba++) {
       if (!this.klient?.polaczony) {
@@ -75,6 +77,13 @@ export class MonitorObs {
       try {
         tr = await this.klient.zadanie('GetStreamStatus');
         ng = await this.klient.zadanie('GetRecordStatus');
+        // Plik kamery: wyjście wtyczki istnieje tylko w trakcie nagrania; jego brak to zwykły stan, nie błąd.
+        // Osobny odczyt z własną obsługą błędu: kłopot z nim nie może wyglądać jak utrata kontaktu z OBS.
+        // Przy wyłączonym zapisie pliku kamery w ogóle o nie nie pytamy.
+        kamera = null;
+        if (ng.outputActive && czytajUstawienia(s.ustawienia).zapisKamery !== false) {
+          try { kamera = await wyjscieZapisu(this.klient); } catch { kamera = null; }
+        }
         break;
       } catch (e) {
         if (!(e instanceof BladObs)) throw e;
@@ -114,6 +123,7 @@ export class MonitorObs {
         czasMs: ng.outputDuration ?? 0,
         bajty: ng.outputBytes ?? 0,
         wstrzymane: Boolean(ng.outputPaused),
+        plikKamery: Boolean(kamera?.outputActive),
       },
       cosTrwa: Boolean(tr.outputActive || ng.outputActive),
     };

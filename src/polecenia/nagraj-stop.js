@@ -1,6 +1,8 @@
 // live nagraj-stop — kończy nagranie lokalne. Gdy nagranie nie trwa, kończy się powodzeniem.
+// Razem z nagraniem domyka plik kamery: nazwa jak główny plik i opis pary `.kamera.json` (src/nagranie.js).
 
-import { czekajAz, zObs } from '../polaczenie.js';
+import { posprzatajZapisKamery, zakonczNagranie } from '../nagranie.js';
+import { zObs } from '../polaczenie.js';
 import { czytajJson, zapiszPlik } from '../ustawienia.js';
 
 export const opis = {
@@ -12,19 +14,24 @@ export const opis = {
 export async function wykonaj(_arg, k) {
   return zObs(k, async (klient) => {
     if (!(await klient.zadanie('GetRecordStatus')).outputActive) {
-      return { ok: true, komunikat: 'Nagranie nie trwa.', dane: { zatrzymane: false, plik: null } };
+      // nic nie trwa: zdejmij filtr zapisu kamery, jeśli został, i dopasuj zaległe pary plików
+      const porzadki = await posprzatajZapisKamery(k, klient);
+      return { ok: true, komunikat: 'Nagranie nie trwa.', linie: porzadki.linie, ostrzezenia: porzadki.ostrzezenia, dane: { zatrzymane: false, plik: null, plikKamery: null } };
     }
-    const plik = (await klient.zadanie('StopRecord')).outputPath ?? null;
-    const skonczone = await czekajAz(k, async () => !(await klient.zadanie('GetRecordStatus')).outputActive, 15000);
-    const sesja = czytajJson(k.s.sesja);
-    if (sesja?.nagranieZeStartu) zapiszPlik(k.s.sesja, `${JSON.stringify({ ...sesja, nagranieZeStartu: false }, null, 2)}\n`);
+    const koniec = await zakonczNagranie(k, klient, {
+      // plik sesji od razu po końcu nagrania, zanim zacznie się dopasowanie pliku kamery (pomiar trwa kilka sekund)
+      poStopie: () => {
+        const sesja = czytajJson(k.s.sesja);
+        if (sesja?.nagranieZeStartu) zapiszPlik(k.s.sesja, `${JSON.stringify({ ...sesja, nagranieZeStartu: false }, null, 2)}\n`);
+      },
+    });
     const transmisja = await klient.zadanie('GetStreamStatus');
     return {
       ok: true,
-      komunikat: `Nagranie zakończone: ${plik ?? '(OBS nie podał ścieżki)'}.`,
-      linie: transmisja.outputActive ? ['Transmisja trwa dalej. Koniec transmisji: „live stop”.'] : [],
-      ostrzezenia: skonczone ? [] : ['OBS nie potwierdził końca nagrania w 15 s. Sprawdź „live stan”.'],
-      dane: { zatrzymane: Boolean(skonczone), plik },
+      komunikat: `Nagranie zakończone: ${koniec.plik ?? '(OBS nie podał ścieżki)'}.`,
+      linie: [...koniec.linie, ...(transmisja.outputActive ? ['Transmisja trwa dalej. Koniec transmisji: „live stop”.'] : [])],
+      ostrzezenia: [...(koniec.zatrzymane ? [] : ['OBS nie potwierdził końca nagrania w 15 s. Sprawdź „live stan”.']), ...koniec.ostrzezenia],
+      dane: { zatrzymane: koniec.zatrzymane, plik: koniec.plik, plikKamery: koniec.plikKamery },
     };
   });
 }

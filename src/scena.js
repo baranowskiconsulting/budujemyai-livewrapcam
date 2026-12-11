@@ -10,10 +10,16 @@ import { KADR, nazwaUkladu, policzKadr } from './kadr.js';
 import { BladObs, STATUS } from './obs.js';
 import { folderNagran, kameraZUstawien, ukladZUstawien } from './ustawienia.js';
 import { BladLive } from './wynik.js';
+import { BRAK_WTYCZKI, PAUZA_PO_ZDJECIU_MS, ZAPIS, czyWtyczkaJest, posprzatajStaryZapis, wyjscieZapisu, zdejmijFiltrZapisu } from './zapis-kamery.js';
 
-/** Nazwy w OBS. */
+/**
+ * Nazwy w OBS. `okienko` to scena pośrednia z samą kamerą: w scenie „Szkolenie” leży element tej sceny, a filtr
+ * „Skalowanie kamery” siedzi na niej, nie na źródle „Kamera” — źródło zostaje pełne (2560×1440) dla zapisu pliku
+ * kamery. Sceny „Kamera – okienko” nigdy nie wolno dawać na wizję.
+ */
 export const NAZWY = Object.freeze({
-  scena: 'Szkolenie', tlo: 'Tło', ekran: 'Ekran', kamera: 'Kamera', mikrofon: 'Mikrofon', filtrSkali: 'Skalowanie kamery',
+  scena: 'Szkolenie', tlo: 'Tło', ekran: 'Ekran', kamera: 'Kamera', okienko: 'Kamera – okienko', mikrofon: 'Mikrofon',
+  filtrSkali: 'Skalowanie kamery',
 });
 
 /** Rodzaje źródeł i filtra (Windows). */
@@ -77,7 +83,21 @@ export function transformacjaEkranu(kadr) {
   };
 }
 
-/** Transformacja elementu „Kamera”: obraz wpisany w prostokąt kamery. */
+/**
+ * Transformacja źródła „Kamera” wewnątrz sceny „Kamera – okienko”: obraz kamery rozciągnięty na cały obraz OBS.
+ * Rozciągnięty, a nie wpisany, bo filtr skali tej sceny ściska potem cały obraz OBS do prostokąta kamery 16:9 —
+ * oba kroki razem przywracają proporcje kamery także wtedy, gdy obraz OBS nie jest 16:9 (układ „obszar”).
+ * @param {{baseWidth: number, baseHeight: number}} wideo obraz OBS
+ */
+export function transformacjaKameryWOkienku(wideo) {
+  return {
+    positionX: 0, positionY: 0, rotation: 0, alignment: LEWY_GORNY,
+    boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: wideo.baseWidth, boundsHeight: wideo.baseHeight,
+    cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
+  };
+}
+
+/** Transformacja elementu „Kamera – okienko” w scenie: obraz wpisany w prostokąt kamery. */
 export function transformacjaKamery(kamera) {
   return {
     positionX: kamera.x, positionY: kamera.y, rotation: 0, alignment: LEWY_GORNY,
@@ -95,9 +115,17 @@ const TRANSFORMACJA_TLA = Object.freeze({
 const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Identyfikator elementu sceny albo null, gdy sceny lub elementu nie ma. */
-async function idElementu(klient, nazwaZrodla) {
-  const r = await klient.zadanieLubNull('GetSceneItemId', { sceneName: NAZWY.scena, sourceName: nazwaZrodla });
+async function idElementu(klient, nazwaZrodla, scena = NAZWY.scena) {
+  const r = await klient.zadanieLubNull('GetSceneItemId', { sceneName: scena, sourceName: nazwaZrodla });
   return r ? r.sceneItemId : null;
+}
+
+/** Ustawia transformację elementu tylko wtedy, gdy różni się od obecnej. Zwraca true, gdy coś zmienił. */
+async function ustawTransformacje(klient, sceneName, sceneItemId, oczekiwana) {
+  const { sceneItemTransform: t } = await klient.zadanie('GetSceneItemTransform', { sceneName, sceneItemId });
+  if (Object.entries(oczekiwana).every(([k, v]) => (typeof v === 'number' ? Math.abs(Number(t[k]) - v) < 1e-6 : t[k] === v))) return false;
+  await klient.zadanie('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: oczekiwana });
+  return true;
 }
 
 /**
@@ -114,7 +142,7 @@ async function rozmiarZrodla(klient, sceneItemId, czekaj = pauza, proby = 10) {
 }
 
 /** Tworzy albo poprawia filtr źródła. Zwraca true, gdy coś zmienił. */
-async function ustawFiltr(klient, sourceName, filterName, filterKind, filterSettings) {
+export async function ustawFiltr(klient, sourceName, filterName, filterKind, filterSettings) {
   const { filters } = await klient.zadanie('GetSourceFilterList', { sourceName });
   const jest = filters.find((f) => f.filterName === filterName);
   if (!jest) {
@@ -146,9 +174,10 @@ export async function zastosujKadr(klient, ustawienia, { czekaj = pauza, poprzed
     ostrzezenia.push(`OBS nie podał rozmiaru ekranu (źródło „${NAZWY.ekran}” nie daje obrazu). Przyjmuję ${monitor.w}×${monitor.h}; sprawdź kadr poleceniem „live zrzut”.`);
   }
   const obszar = ustawienia.obszar ?? { x: 0, y: 0, w: monitor.w, h: monitor.h };
-  const idKamery = await idElementu(klient, NAZWY.kamera);
+  // Kamera w kadrze to element sceny pośredniej „Kamera – okienko” (w niej leży samo źródło „Kamera”).
+  const idKamery = await idElementu(klient, NAZWY.okienko);
   const kamera = kameraZUstawien(ustawienia);
-  if (kamera && idKamery === null) ostrzezenia.push(`W scenie nie ma źródła „${NAZWY.kamera}” — kadr ustawiony bez kamery. Uruchom „live przygotuj”.`);
+  if (kamera && idKamery === null) ostrzezenia.push(`W scenie nie ma okienka kamery („${NAZWY.okienko}”) — kadr ustawiony bez kamery. Uruchom „live przygotuj”.`);
   const uklad = ukladZUstawien(ustawienia);
   const kadr = policzKadr({ obszar, monitor, kamera: idKamery === null ? null : kamera, uklad });
   ostrzezenia.push(...kadr.ostrzezenia);
@@ -178,7 +207,7 @@ export async function zastosujKadr(klient, ustawienia, { czekaj = pauza, poprzed
       ostrzezenia.push(`Obraz OBS to ${opisWideo(przed)}, a układ „${nazwaUkladu(uklad)}” wymaga ${opisWideo(oczekiwane)}. W trakcie (${aktywne.join(', ')}) nie da się tego zmienić — po zakończeniu uruchom „live przygotuj”.`);
     } else {
       try {
-        await klient.zadanie('SetVideoSettings', { ...oczekiwane });
+        await zmienObrazObs(klient, { ...oczekiwane }, czekaj);
       } catch (e) {
         if (e instanceof BladObs && e.kod === 'ZADANIE_ODRZUCONE') {
           throw new BladLive('WYJSCIE_TRWA', `OBS odmówił zmiany obrazu na ${opisWideo(oczekiwane)} — zwykle dlatego, że działa jakieś wyjście (transmisja, nagranie, wirtualna kamera albo bufor powtórek).`, {
@@ -208,8 +237,11 @@ export async function zastosujKadr(klient, ustawienia, { czekaj = pauza, poprzed
     }
 
     if (idKamery !== null) {
+      // Źródło „Kamera” wypełnia obraz OBS w scenie pośredniej (po zmianie obrazu trzeba je dopasować od nowa).
+      const idWOkienku = await idElementu(klient, NAZWY.kamera, NAZWY.okienko);
+      if (idWOkienku !== null) await ustawTransformacje(klient, NAZWY.okienko, idWOkienku, transformacjaKameryWOkienku(wideo ? wideo.po : przed));
       if (kadr.kamera) {
-        await ustawFiltr(klient, NAZWY.kamera, NAZWY.filtrSkali, RODZAJE.filtrSkali, {
+        await ustawFiltr(klient, NAZWY.okienko, NAZWY.filtrSkali, RODZAJE.filtrSkali, {
           [POLA.filtrSkali.rozdzielczosc]: `${kadr.kamera.w}x${kadr.kamera.h}`, [POLA.filtrSkali.probkowanie]: PROBKOWANIE_KAMERY,
         });
         await klient.zadanie('SetSceneItemTransform', { sceneName: NAZWY.scena, sceneItemId: idKamery, sceneItemTransform: transformacjaKamery(kadr.kamera) });
@@ -224,10 +256,35 @@ export async function zastosujKadr(klient, ustawienia, { czekaj = pauza, poprzed
   return { kadr, monitor, obszar, ostrzezenia, wideo };
 }
 
+/**
+ * Zmienia rozmiar obrazu OBS (SetVideoSettings) — jedyne miejsce, które to robi. Wtyczka Source Record nie obsługuje
+ * zmiany obrazu: jej filtr trzymałby potem nieważny widok źródła i mógłby wyłożyć OBS przy następnym nagraniu. Dlatego
+ * filtr „Zapis kamery”, jeśli został, jest najpierw zdejmowany; gdy się nie da, obraz zostaje bez zmian.
+ */
+async function zmienObrazObs(klient, wideo, czekaj = pauza) {
+  let filtr;
+  try {
+    filtr = await zdejmijFiltrZapisu(klient);
+  } catch (e) {
+    if (!(e instanceof BladObs && e.kod === 'ZADANIE_ODRZUCONE')) throw e;
+    throw new BladLive('FILTR_ZAPISU_ZOSTAL', `Nie zmieniam obrazu OBS: nie udało się zdjąć filtra „${ZAPIS.filtr}” ze źródła „${ZAPIS.zrodlo}”, a wtyczka zapisu kamery nie obsługuje zmiany obrazu.`, {
+      wskazowka: `Usuń ten filtr w OBS (prawy przycisk na źródle „${ZAPIS.zrodlo}” → Filtry) i powtórz polecenie.`,
+    });
+  }
+  if (filtr === 'trwa') {
+    throw new BladLive('WYJSCIE_TRWA', 'Trwa transmisja albo nagranie — rozmiaru obrazu OBS nie da się teraz zmienić.', { wskazowka: 'Zmień układ po zakończeniu transmisji i nagrania.' });
+  }
+  if (filtr === 'zajety') {
+    throw new BladLive('WYJSCIE_TRWA', 'Plik kamery jeszcze się zamyka — rozmiaru obrazu OBS nie da się teraz zmienić.', { wskazowka: 'Odczekaj kilka sekund i powtórz polecenie.' });
+  }
+  if (filtr === 'zdjety') await czekaj(PAUZA_PO_ZDJECIU_MS);
+  await klient.zadanie('SetVideoSettings', wideo);
+}
+
 /** Przywraca poprzedni obraz OBS po nieudanym kroku (błąd przywracania nie zasłania pierwotnego). */
 async function przywrocObraz(klient, przed) {
   const { baseWidth, baseHeight, outputWidth, outputHeight, fpsNumerator, fpsDenominator } = przed;
-  try { await klient.zadanie('SetVideoSettings', { baseWidth, baseHeight, outputWidth, outputHeight, fpsNumerator, fpsDenominator }); } catch { /* zostaje pierwotny błąd */ }
+  try { await zmienObrazObs(klient, { baseWidth, baseHeight, outputWidth, outputHeight, fpsNumerator, fpsDenominator }); } catch { /* zostaje pierwotny błąd */ }
 }
 
 /** Oczekiwany obraz OBS dla ustawień i rozmiaru ekranu albo null, gdy kadru nie da się policzyć. */
@@ -242,14 +299,16 @@ function oczekiwanyObraz(ustawienia, monitor) {
 }
 
 /**
- * Wyjścia OBS, które blokują zmianę obrazu: transmisja, nagranie, wirtualna kamera, bufor powtórek. Wirtualna
- * kamera i bufor powtórek mogą być niedostępne (OBS odmawia żądania) — liczymy je wtedy jako wyłączone.
+ * Wyjścia OBS, które blokują zmianę obrazu: transmisja, nagranie, wirtualna kamera, bufor powtórek, a po końcu
+ * nagrania także plik kamery, dopóki wtyczka go nie zamknie. Wirtualna kamera i bufor powtórek mogą być niedostępne
+ * (OBS odmawia żądania) — liczymy je wtedy jako wyłączone.
  * @returns {Promise<string[]>} nazwy działających wyjść po polsku
  */
 export async function aktywneWyjscia(klient) {
   const aktywne = [];
   if ((await klient.zadanie('GetStreamStatus')).outputActive) aktywne.push('transmisja');
   if ((await klient.zadanie('GetRecordStatus')).outputActive) aktywne.push('nagranie');
+  else if (await wyjscieZapisu(klient)) aktywne.push('zamykanie pliku kamery');
   for (const [zadanie, nazwa] of [['GetVirtualCamStatus', 'wirtualna kamera'], ['GetReplayBufferStatus', 'bufor powtórek']]) {
     try {
       if ((await klient.zadanie(zadanie)).outputActive) aktywne.push(nazwa);
@@ -340,7 +399,9 @@ async function ustawWyciszenie(klient, inputName, wyciszone) {
 }
 
 /**
- * Tworzy albo poprawia scenę „Szkolenie”: tło, ekran, kamera, mikrofon, kadr, dźwięk, folder nagrań.
+ * Tworzy albo poprawia scenę „Szkolenie”: tło, ekran, okienko kamery (scena pośrednia „Kamera – okienko” ze źródłem
+ * „Kamera”), mikrofon, kadr, dźwięk, folder nagrań. Starszą budowę (kamera wprost w scenie, filtr skali na kamerze,
+ * ukryte drugie źródło kamery) sama przerabia na obecną.
  * Można uruchamiać wielokrotnie — zmienia tylko to, co odbiega. Odmawia, gdy trwa transmisja albo nagranie.
  * @param {import('./obs.js').KlientObs} klient
  * @param {object} ustawienia
@@ -391,8 +452,14 @@ export async function przygotujScene(klient, ustawienia, s, { czekaj = pauza } =
     kamera: {},
     mikrofon: {},
   };
+  // Źródło „Kamera” leży w scenie pośredniej „Kamera – okienko”, a w scenie „Szkolenie” leży element tej sceny.
+  if (!sceny.scenes.some((x) => x.sceneName === NAZWY.okienko)) {
+    await klient.zadanie('CreateScene', { sceneName: NAZWY.okienko });
+    zmiany.push(`utworzona scena pośrednia „${NAZWY.okienko}” (tylko dla okienka kamery — nie dawać jej na wizję)`);
+  }
   for (const klucz of ['tlo', 'ekran', 'kamera', 'mikrofon']) {
     const nazwa = NAZWY[klucz];
+    const scena = klucz === 'kamera' ? NAZWY.okienko : NAZWY.scena;
     const jest = inputs.find((i) => i.inputName === nazwa);
     if (jest && jest.inputKind !== rodzaje[klucz] && jest.unversionedInputKind !== RODZAJE[klucz]) {
       throw new BladLive('ZLY_RODZAJ', `Źródło „${nazwa}” już istnieje w OBS, ale ma rodzaj ${jest.inputKind} zamiast ${rodzaje[klucz]}.`, {
@@ -400,12 +467,44 @@ export async function przygotujScene(klient, ustawienia, s, { czekaj = pauza } =
       });
     }
     if (!jest) {
-      await klient.zadanie('CreateInput', { sceneName: NAZWY.scena, inputName: nazwa, inputKind: rodzaje[klucz], inputSettings: startowe[klucz], sceneItemEnabled: true });
+      await klient.zadanie('CreateInput', { sceneName: scena, inputName: nazwa, inputKind: rodzaje[klucz], inputSettings: startowe[klucz], sceneItemEnabled: true });
       zmiany.push(`dodane źródło „${nazwa}” (${rodzaje[klucz]})`);
-    } else if (await idElementu(klient, nazwa) === null) {
-      await klient.zadanie('CreateSceneItem', { sceneName: NAZWY.scena, sourceName: nazwa });
-      zmiany.push(`źródło „${nazwa}” dodane do sceny`);
+    } else if (await idElementu(klient, nazwa, scena) === null) {
+      await klient.zadanie('CreateSceneItem', { sceneName: scena, sourceName: nazwa });
+      zmiany.push(klucz === 'kamera' ? `źródło „${nazwa}” dodane do sceny „${NAZWY.okienko}”` : `źródło „${nazwa}” dodane do sceny`);
     }
+  }
+
+  // Porządki po zapisie pliku kamery: zaległy filtr wtyczki i ukryte drugie źródło z wcześniejszej wersji.
+  const porzadki = await posprzatajStaryZapis(klient);
+  zmiany.push(...porzadki.zmiany);
+  ostrzezenia.push(...porzadki.ostrzezenia);
+  if (ustawienia.zapisKamery !== false && !(await czyWtyczkaJest(klient))) ostrzezenia.push(`Plik kamery nie będzie zapisywany: ${BRAK_WTYCZKI}`);
+
+  // Przejście ze starej budowy sceny: „Kamera” leżała wprost w scenie „Szkolenie” i sama miała filtr skali.
+  let kameraByla = null;
+  {
+    const { sceneItems } = await klient.zadanie('GetSceneItemList', { sceneName: NAZWY.scena });
+    const stare = sceneItems.filter((x) => x.sourceName === NAZWY.kamera);
+    for (const el of stare) {
+      kameraByla ??= { wlaczona: el.sceneItemEnabled };
+      await klient.zadanie('RemoveSceneItem', { sceneName: NAZWY.scena, sceneItemId: el.sceneItemId });
+    }
+    if (stare.length) zmiany.push(`źródło „${NAZWY.kamera}” przeniesione ze sceny „${NAZWY.scena}” do sceny „${NAZWY.okienko}”`);
+    const { filters } = await klient.zadanie('GetSourceFilterList', { sourceName: NAZWY.kamera });
+    if (filters.some((f) => f.filterName === NAZWY.filtrSkali)) {
+      await klient.zadanie('RemoveSourceFilter', { sourceName: NAZWY.kamera, filterName: NAZWY.filtrSkali });
+      zmiany.push(`filtr „${NAZWY.filtrSkali}” zdjęty ze źródła „${NAZWY.kamera}” (od teraz siedzi na scenie „${NAZWY.okienko}”)`);
+    }
+  }
+  if (await idElementu(klient, NAZWY.okienko) === null) {
+    await klient.zadanie('CreateSceneItem', { sceneName: NAZWY.scena, sourceName: NAZWY.okienko, sceneItemEnabled: kameraByla ? kameraByla.wlaczona : kameraZUstawien(ustawienia) !== null });
+    zmiany.push(`okienko kamery („${NAZWY.okienko}”) dodane do sceny`);
+  }
+  {
+    const { sceneItems } = await klient.zadanie('GetSceneItemList', { sceneName: NAZWY.okienko });
+    const obce = sceneItems.filter((x) => x.sourceName !== NAZWY.kamera).map((x) => x.sourceName);
+    if (obce.length) ostrzezenia.push(`W scenie „${NAZWY.okienko}” są dodatkowe elementy (${obce.join(', ')}) — będą widoczne w okienku kamery. Usuń je w OBS.`);
   }
 
   // 5. Urządzenia
@@ -439,8 +538,8 @@ export async function przygotujScene(klient, ustawienia, s, { czekaj = pauza } =
     zmiany.push(`mikrofon: ${mikrofonUrz.itemName}`);
   }
 
-  // 6. Kolejność od spodu: tło, ekran, kamera
-  for (const [cel, nazwa] of [NAZWY.tlo, NAZWY.ekran, NAZWY.kamera].entries()) {
+  // 6. Kolejność od spodu: tło, ekran, okienko kamery
+  for (const [cel, nazwa] of [NAZWY.tlo, NAZWY.ekran, NAZWY.okienko].entries()) {
     const { sceneItems } = await klient.zadanie('GetSceneItemList', { sceneName: NAZWY.scena });
     const el = sceneItems.find((x) => x.sourceName === nazwa);
     if (el && el.sceneItemIndex !== cel) {
@@ -457,9 +556,20 @@ export async function przygotujScene(klient, ustawienia, s, { czekaj = pauza } =
   // 8. Blokada elementów, żeby nie przesunąć ich myszą w podglądzie OBS
   const { sceneItems } = await klient.zadanie('GetSceneItemList', { sceneName: NAZWY.scena });
   for (const el of sceneItems) {
-    if ([NAZWY.tlo, NAZWY.ekran, NAZWY.kamera].includes(el.sourceName) && !el.sceneItemLocked) {
+    if ([NAZWY.tlo, NAZWY.ekran, NAZWY.okienko].includes(el.sourceName) && !el.sceneItemLocked) {
       await klient.zadanie('SetSceneItemLocked', { sceneName: NAZWY.scena, sceneItemId: el.sceneItemId, sceneItemLocked: true });
       zmiany.push(`element „${el.sourceName}” zablokowany przed przesunięciem`);
+    }
+  }
+  for (const el of (await klient.zadanie('GetSceneItemList', { sceneName: NAZWY.okienko })).sceneItems) {
+    if (el.sourceName !== NAZWY.kamera) continue;
+    if (!el.sceneItemEnabled) {
+      await klient.zadanie('SetSceneItemEnabled', { sceneName: NAZWY.okienko, sceneItemId: el.sceneItemId, sceneItemEnabled: true });
+      zmiany.push(`źródło „${NAZWY.kamera}” włączone w scenie „${NAZWY.okienko}”`);
+    }
+    if (!el.sceneItemLocked) {
+      await klient.zadanie('SetSceneItemLocked', { sceneName: NAZWY.okienko, sceneItemId: el.sceneItemId, sceneItemLocked: true });
+      zmiany.push(`element „${NAZWY.kamera}” w scenie „${NAZWY.okienko}” zablokowany przed przesunięciem`);
     }
   }
 
@@ -583,9 +693,16 @@ export async function kontrolaPrzedStartem(klient, ustawienia, { czekaj = pauza,
     if (m && m.inputMuted === false) bledy.push(`Wejście globalne „${nazwa}” nie jest wyciszone — do transmisji poszedłby dźwięk spoza mikrofonu. Uruchom „live przygotuj”.`);
   }
 
-  const kamera = elementy.find((x) => x.sourceName === NAZWY.kamera);
-  if (ustawienia.kameraWlaczona && (!kamera || !kamera.sceneItemEnabled)) ostrzezenia.push('Kamera jest wyłączona albo nie ma jej w scenie — transmisja pójdzie bez kamery.');
-  else if (kamera && kamera.sceneItemEnabled && !(kamera.sceneItemTransform.sourceWidth > 0)) ostrzezenia.push('Kamera nie daje obrazu (rozmiar 0×0). Sprawdź, czy NVIDIA Broadcast działa.');
+  // Kamera: w scenie leży okienko (scena pośrednia), a w nim dokładnie jedno źródło „Kamera”. Tylko ostrzeżenia.
+  const okienko = elementy.find((x) => x.sourceName === NAZWY.okienko);
+  const wOkienku = (await klient.zadanieLubNull('GetSceneItemList', { sceneName: NAZWY.okienko }))?.sceneItems ?? null;
+  const zrodloKamery = wOkienku?.find((x) => x.sourceName === NAZWY.kamera);
+  if (ustawienia.kameraWlaczona && (!okienko || !okienko.sceneItemEnabled)) ostrzezenia.push('Kamera jest wyłączona albo nie ma jej w scenie — transmisja pójdzie bez kamery.');
+  if (!wOkienku || !zrodloKamery || wOkienku.length !== 1 || !zrodloKamery.sceneItemEnabled) {
+    ostrzezenia.push(`Scena „${NAZWY.okienko}” nie jest przygotowana (ma zawierać tylko źródło „${NAZWY.kamera}”) — okienko kamery może wyglądać źle. Po transmisji uruchom „live przygotuj”.`);
+  } else if ((okienko?.sceneItemEnabled || ustawienia.zapisKamery !== false) && !(zrodloKamery.sceneItemTransform.sourceWidth > 0)) {
+    ostrzezenia.push('Kamera nie daje obrazu (rozmiar 0×0). Sprawdź, czy NVIDIA Broadcast działa.');
+  }
 
   return { bledy, ostrzezenia, mikrofon };
 }

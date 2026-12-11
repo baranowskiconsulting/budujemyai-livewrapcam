@@ -18,7 +18,7 @@ export const PLIK_STARTOWY_OBS = 'Uruchom OBS BudujemyAI.cmd';
 /**
  * Ścieżki narzędzia. Zmienne środowiskowe służą testom i nietypowym instalacjom:
  * LIVE_OBS (folder przenośnego OBS), LIVE_RUNTIME (folder roboczy), LIVE_ADRES (adres sterowania),
- * LIVE_LOCALCAM_USTAWIENIA (plik ustawień LocalCam, tylko do odczytu).
+ * LIVE_LOCALCAM_USTAWIENIA (plik ustawień LocalCam, tylko do odczytu), LIVE_FFMPEG i LIVE_FFPROBE (ścieżki programów).
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function sciezki(env = process.env) {
@@ -45,6 +45,9 @@ export function sciezki(env = process.env) {
     dziennikAplikacji: path.join(runtime, 'aplikacja.log'),
     localcam: env.LIVE_LOCALCAM_USTAWIENIA || 'C:\\dev\\budujemyai-localcam\\runtime\\ustawienia.json',
     adres: env.LIVE_ADRES || 'ws://127.0.0.1:4455',
+    /** Programy do pomiaru przesunięcia między nagraniem a plikiem kamery (domyślnie z PATH). */
+    ffmpeg: env.LIVE_FFMPEG || 'ffmpeg',
+    ffprobe: env.LIVE_FFPROBE || 'ffprobe',
   };
 }
 
@@ -69,6 +72,8 @@ export const USTAWIENIA_DOMYSLNE = Object.freeze({
   folderNagran: null,
   /** Po ilu godzinach strażnik kończy transmisję i nagranie. */
   limitGodzin: 4,
+  /** Osobny plik samej kamery obok nagrania (wtyczka Source Record). false = wyłączone, `live przygotuj` usuwa ukryte źródło. */
+  zapisKamery: true,
 });
 
 const czyObiekt = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

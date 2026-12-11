@@ -179,7 +179,10 @@ export async function zatrzymaj(k) {
   const linie = [];
   if (a.dane?.transmisjaZatrzymana) linie.push('Transmisja zakończona.');
   else if (/polecenie końca transmisji/.test(a.komunikat)) linie.push(a.komunikat);
-  for (const plik of [a.dane?.plik, b.ok ? b.dane?.plik : null]) if (plik) linie.push(`Nagranie zakończone: ${plik}.`);
+  for (const d of [a.dane, b.ok ? b.dane : null]) {
+    if (d?.plik) linie.push(`Nagranie zakończone: ${d.plik}.`);
+    if (d?.plikKamery) linie.push(`Plik kamery: ${d.plikKamery}.`);
+  }
   const ostrzezenia = [...(a.ostrzezenia ?? []), ...(b.ok ? b.ostrzezenia ?? [] : [b.komunikat])];
   const cosZatrzymano = linie.length > 0 || Boolean(b.ok && b.dane?.zatrzymane);
   return {

@@ -141,9 +141,12 @@ test('live obszar --uklad obszar: obraz OBS = obszar 1920×1080, ekran od (0, 0)
   assert.deepEqual(atrapa.stan.wideo, wideo(1920, 1080));
   const e = element(atrapa, NAZWY.ekran).sceneItemTransform;
   assert.deepEqual([e.positionX, e.positionY, e.cropLeft, e.cropTop, e.cropRight, e.cropBottom], [0, 0, 0, 0, 640, 0]);
-  const c = element(atrapa, NAZWY.kamera).sceneItemTransform;
+  const c = element(atrapa, NAZWY.okienko).sceneItemTransform;
   assert.deepEqual([c.positionX, c.positionY, c.boundsWidth, c.boundsHeight], [1408, 778, 480, 270]);
-  assert.equal(atrapa.stan.wejscia.get(NAZWY.kamera).filtry.get(NAZWY.filtrSkali).filterSettings.resolution, '480x270');
+  assert.equal(atrapa.stan.filtryScen.get(NAZWY.okienko).get(NAZWY.filtrSkali).filterSettings.resolution, '480x270');
+  // po zmianie obrazu OBS źródło „Kamera” w scenie pośredniej znów wypełnia cały obraz
+  const wOkienku = () => atrapa.stan.elementy.get(NAZWY.okienko)[0].sceneItemTransform;
+  assert.deepEqual([wOkienku().boundsType, wOkienku().boundsWidth, wOkienku().boundsHeight], ['OBS_BOUNDS_STRETCH', 1920, 1080]);
   assert.deepEqual([atrapa.stan.wejscia.get(NAZWY.tlo).inputSettings.width, atrapa.stan.wejscia.get(NAZWY.tlo).inputSettings.height], [1920, 1080]);
   const u = czytajUstawienia(k.s.ustawienia);
   assert.equal(u.uklad, 'obszar');
@@ -152,7 +155,7 @@ test('live obszar --uklad obszar: obraz OBS = obszar 1920×1080, ekran od (0, 0)
   // L w układzie „obszar” zmienia tylko kameraObszar
   assert.equal((await live(k, 'obszar', '--kamera', 'L')).ok, true);
   assert.deepEqual(czytajUstawienia(k.s.ustawienia).kameraObszar, { rozmiar: 'L' });
-  assert.equal(element(atrapa, NAZWY.kamera).sceneItemTransform.positionX, 1248);
+  assert.equal(element(atrapa, NAZWY.okienko).sceneItemTransform.positionX, 1248);
   assert.equal((await live(k, 'obszar', '--kamera', 'pas')).kod, 'ZLE_ARGUMENTY');
   assert.match((await live(k, 'obszar', '--pozycja', 'lewo')).komunikat, /zawsze w prawym dolnym rogu/);
 
@@ -165,8 +168,9 @@ test('live obszar --uklad obszar: obraz OBS = obszar 1920×1080, ekran od (0, 0)
   const pas = await live(k, 'obszar', '--uklad', 'pas');
   assert.equal(pas.ok, true, JSON.stringify(pas));
   assert.deepEqual(atrapa.stan.wideo, wideo(2560, 1440));
-  const c2 = element(atrapa, NAZWY.kamera).sceneItemTransform;
+  const c2 = element(atrapa, NAZWY.okienko).sceneItemTransform;
   assert.deepEqual([c2.positionX, c2.positionY, c2.boundsWidth, c2.boundsHeight], [2002, 1112, 526, 296]);
+  assert.deepEqual([wOkienku().boundsWidth, wOkienku().boundsHeight], [2560, 1440]);
   assert.equal(element(atrapa, NAZWY.ekran).sceneItemTransform.positionX, 320);
 });
 

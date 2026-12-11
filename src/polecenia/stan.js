@@ -6,6 +6,7 @@ import { NAZWY, opisWideo, wideoDlaKadru, wideoZgodne } from '../scena.js';
 import { stanStraznika } from '../straznik.js';
 import { czytajUstawienia, kameraZUstawien, ukladZUstawien } from '../ustawienia.js';
 import { czasTekst, liczba, rozmiarTekst } from '../wynik.js';
+import { ZAPIS, stanZapisuKamery } from '../zapis-kamery.js';
 
 export const opis = {
   nazwa: 'stan',
@@ -54,6 +55,18 @@ export async function wykonaj(_arg, k) {
     linie.push(nagranie.outputActive
       ? `Nagranie: TRWA ${czasTekst(nagranie.outputDuration)}, ${rozmiarTekst(nagranie.outputBytes)}${nagranie.outputPaused ? ' (wstrzymane)' : ''}.`
       : 'Nagranie: nie trwa.');
+    // Plik samej kamery obok nagrania (wtyczka Source Record): jedna linia, co z nim będzie
+    const zapis = await stanZapisuKamery(klient, NAZWY.okienko);
+    const zapisWlaczony = ustawienia.zapisKamery !== false;
+    if (!zapisWlaczony) linie.push('Plik kamery: wyłączony w ustawieniach (zapisKamery).');
+    else if (!zapis.wtyczka) linie.push('Plik kamery: nie będzie zapisywany — OBS nie ma wtyczki Source Record.');
+    else if (!zapis.zrodlo) linie.push(`Plik kamery: nie będzie zapisywany — scena nie jest przygotowana, brak źródła „${ZAPIS.zrodlo}” w scenie „${NAZWY.okienko}” (uruchom „live przygotuj”).`);
+    else if (zapis.nagrywa) linie.push('Plik kamery: NAGRYWA.');
+    else linie.push(`Plik kamery: gotowy (źródło ${zapis.obraz.w}×${zapis.obraz.h}${zapis.filtr ? ', filtr czeka na nagranie' : ''}).`);
+    if (zapisWlaczony && zapis.wtyczka && zapis.zrodlo) {
+      if (nagranie.outputActive && !zapis.nagrywa) ostrzezenia.push('Nagranie trwa bez pliku kamery (zaczęte poza „live” albo wtyczka nie ruszyła).');
+      if (!(zapis.obraz.w > 0)) ostrzezenia.push(`Źródło „${ZAPIS.zrodlo}” nie daje obrazu — plik kamery nie powstanie, dopóki kamera się nie odezwie.`);
+    }
     linie.push(`Klatki: opóźnione w renderowaniu ${liczba(statystyki.renderSkippedFrames)} z ${liczba(statystyki.renderTotalFrames)} (${procent(statystyki.renderSkippedFrames, statystyki.renderTotalFrames)}), pominięte przez koder ${liczba(statystyki.outputSkippedFrames)} z ${liczba(statystyki.outputTotalFrames)} (${procent(statystyki.outputSkippedFrames, statystyki.outputTotalFrames)}).`);
     linie.push(`Komputer: procesor ${liczba(statystyki.cpuUsage, 1)}%, pamięć OBS ${liczba(statystyki.memoryUsage)} MB, wolne miejsce na dysku nagrań ${liczba(statystyki.availableDiskSpace / 1024, 1)} GB.`);
     linie.push(straznik.czuwa
@@ -83,6 +96,7 @@ export async function wykonaj(_arg, k) {
         stanObs: 'odpowiada', wersje, profil: profil.currentProfileName, kolekcja: kolekcja.currentSceneCollectionName,
         scena: sceny.currentProgramSceneName, wideo,
         transmisja: { ...transmisja, kbps }, nagranie, statystyki,
+        plikKamery: { wlaczony: zapisWlaczony, ...zapis },
         straznik: { czuwa: straznik.czuwa, start: straznik.start ?? null, limitDo: straznik.limitDo ?? null },
       },
     };
