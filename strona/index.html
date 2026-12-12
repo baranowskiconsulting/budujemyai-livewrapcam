@@ -222,6 +222,30 @@ details .a { padding: 12px 0 16px; color: var(--muted); display: grid; gap: 8px;
 .quote { border-left: 3px solid var(--tally); padding: 4px 0 4px 16px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
 footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 20px; }
 
+/* KONSPEKT: po lewej na szerokim ekranie, na węższym mały przycisk „Spis treści” */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+#start, section, .step { scroll-margin-top: 24px; }
+.outline { display: none; }
+.outline-title { display: block; font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 0 0 10px 12px; }
+.outline ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.outline a { display: block; padding: 5px 10px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; font-size: 0.88rem; line-height: 1.35; border-radius: 0 6px 6px 0; }
+.outline a:hover { color: var(--fg); border-left-color: var(--steel); }
+.outline a[aria-current] { color: var(--steel); border-left-color: var(--steel); background: var(--steel-soft); font-weight: 600; }
+.outline ol ol { margin: 0; }
+.outline ol ol a { padding: 4px 10px 4px 24px; font-size: 0.8rem; }
+.outline ol ol a[aria-current] { background: transparent; }
+.outline ol ol .n { font-family: var(--font-mono); font-size: 0.72rem; margin-right: 6px; }
+.toc-btn { position: fixed; z-index: 20; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 8px; font: 600 0.85rem var(--font-body); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--screen-2); background: var(--screen); color: var(--screen-fg); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); cursor: pointer; }
+.toc-btn svg { width: 16px; height: 16px; flex: none; }
+.outline.open { display: block; position: fixed; z-index: 21; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 48px); width: min(300px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 12px 12px 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); }
+@media (min-width: 1200px) {
+  .page { display: grid; grid-template-columns: 200px minmax(0, 1040px); gap: 40px; justify-content: center; }
+  .page .wrap { margin: 0; width: 100%; }
+  .outline, .outline.open { display: block; position: sticky; top: 0; align-self: start; width: auto; max-height: 100vh; overflow-y: auto; padding: 48px 0 24px; background: none; border: 0; box-shadow: none; border-radius: 0; }
+  .toc-btn { display: none; }
+}
+
 @media (max-width: 860px) {
   .hero, .app-row, .layouts { grid-template-columns: 1fr; }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -238,10 +262,40 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
 </style>
 </head>
 <body>
+<div class="page">
+
+<nav class="outline" id="konspekt" aria-label="Spis treści">
+  <span class="outline-title">Spis treści</span>
+  <ol>
+    <li><a href="#start">Na początek</a></li>
+    <li><a href="#co-to-jest">Co to jest</a></li>
+    <li><a href="#uklady">Dwa układy kadru</a></li>
+    <li><a href="#porownanie">Porównanie z Meet i Zoom</a></li>
+    <li><a href="#wymagania">Czego potrzebujesz</a></li>
+    <li><a href="#wdrozenie">Wdrożenie krok po kroku</a>
+      <ol>
+        <li><a href="#krok-1"><span class="n">1</span>Transmisje na YouTube</a></li>
+        <li><a href="#krok-2"><span class="n">2</span>Pobierz OBS</a></li>
+        <li><a href="#krok-3"><span class="n">3</span>Link dla asystenta AI</a></li>
+        <li><a href="#krok-4"><span class="n">4</span>Pierwsze uruchomienie</a></li>
+        <li><a href="#krok-5"><span class="n">5</span>Koder i scena</a></li>
+        <li><a href="#krok-6"><span class="n">6</span>Zaplanowana transmisja</a></li>
+        <li><a href="#krok-7"><span class="n">7</span>Klucz w OBS</a></li>
+        <li><a href="#krok-8"><span class="n">8</span>Transmisja z aplikacji</a></li>
+      </ol>
+    </li>
+    <li><a href="#aplikacja">Aplikacja na pulpicie</a></li>
+    <li><a href="#lista-kontrolna">Lista kontrolna</a></li>
+    <li><a href="#pytania">Pytania i pułapki</a></li>
+    <li><a href="#wyniki">Wyniki testu</a></li>
+  </ol>
+</nav>
+<button class="toc-btn" type="button" aria-controls="konspekt" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>Spis treści</button>
+
 <div class="wrap">
 
   <!-- HERO -->
-  <header class="hero">
+  <header class="hero" id="start">
     <div class="hero-text">
       <span class="onair"><span class="lamp" aria-hidden="true"></span>BudujemyAI Live · nakładka na OBS</span>
       <h1>Szkolenie na żywo z ostrym ekranem i Tobą w kadrze</h1>
@@ -267,7 +321,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
   </header>
 
   <!-- CO TO DAJE -->
-  <section aria-labelledby="h-korzysci">
+  <section id="co-to-jest" aria-labelledby="h-korzysci">
     <div class="sec-head">
       <span class="eyebrow">Co to jest</span>
       <h2 id="h-korzysci">Studio transmisji, które obsługujesz trzema kliknięciami</h2>
@@ -284,7 +338,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
   </section>
 
   <!-- UKŁADY -->
-  <section aria-labelledby="h-uklady">
+  <section id="uklady" aria-labelledby="h-uklady">
     <div class="sec-head">
       <span class="eyebrow">Dwa układy kadru</span>
       <h2 id="h-uklady">Wybierasz przełącznikiem w aplikacji</h2>
@@ -324,7 +378,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
   </section>
 
   <!-- PORÓWNANIE -->
-  <section aria-labelledby="h-porownanie">
+  <section id="porownanie" aria-labelledby="h-porownanie">
     <div class="sec-head">
       <span class="eyebrow">Dlaczego nie Meet albo Zoom</span>
       <h2 id="h-porownanie">Co widzi kursant w różnych narzędziach</h2>
@@ -344,7 +398,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
   </section>
 
   <!-- WYMAGANIA -->
-  <section aria-labelledby="h-wymagania">
+  <section id="wymagania" aria-labelledby="h-wymagania">
     <div class="sec-head">
       <span class="eyebrow">Zanim zaczniesz</span>
       <h2 id="h-wymagania">Czego potrzebujesz</h2>
@@ -360,7 +414,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
   </section>
 
   <!-- WDROŻENIE -->
-  <section aria-labelledby="h-wdrozenie">
+  <section id="wdrozenie" aria-labelledby="h-wdrozenie">
     <div class="sec-head">
       <span class="eyebrow">Wdrożenie krok po kroku</span>
       <h2 id="h-wdrozenie">Od zera do pierwszej transmisji w jeden wieczór</h2>
@@ -369,7 +423,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
 
     <ol class="steps">
 
-      <li class="step">
+      <li class="step" id="krok-1">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b> · zrób to najpierw, bo trwa do 24 h</span>
@@ -380,7 +434,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
         </div>
       </li>
 
-      <li class="step">
+      <li class="step" id="krok-2">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b> albo <b>AI</b> za Twoją zgodą</span>
@@ -390,7 +444,7 @@ footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--li
         </div>
       </li>
 
-      <li class="step">
+      <li class="step" id="krok-3">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b></span>
@@ -420,7 +474,7 @@ mojego wyraźnego "startuj".</pre>
         </div>
       </li>
 
-      <li class="step">
+      <li class="step" id="krok-4">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b></span>
@@ -430,7 +484,7 @@ mojego wyraźnego "startuj".</pre>
         </div>
       </li>
 
-      <li class="step">
+      <li class="step" id="krok-5">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robi <b>AI</b> · Ty tylko zamykasz OBS</span>
@@ -447,7 +501,7 @@ mojego wyraźnego "startuj".</pre>
         </div>
       </li>
 
-      <li class="step">
+      <li class="step" id="krok-6">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b> · przed każdym szkoleniem</span>
@@ -468,7 +522,7 @@ mojego wyraźnego "startuj".</pre>
         </div>
       </li>
 
-      <li class="step">
+      <li class="step" id="krok-7">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b> · raz</span>
@@ -480,7 +534,7 @@ mojego wyraźnego "startuj".</pre>
         </div>
       </li>
 
-      <li class="step live">
+      <li class="step live" id="krok-8">
         <div class="num" aria-hidden="true"></div>
         <div class="body">
           <span class="who">Robisz <b>Ty</b> · na żywo</span>
@@ -492,7 +546,7 @@ mojego wyraźnego "startuj".</pre>
   </section>
 
   <!-- APLIKACJA -->
-  <section aria-labelledby="h-aplikacja">
+  <section id="aplikacja" aria-labelledby="h-aplikacja">
     <div class="sec-head">
       <span class="eyebrow">Aplikacja na pulpicie</span>
       <h2 id="h-aplikacja">Co klikasz w aplikacji „Transmisja na żywo”</h2>
@@ -533,7 +587,7 @@ mojego wyraźnego "startuj".</pre>
   </section>
 
   <!-- CHECKLISTA -->
-  <section aria-labelledby="h-lista">
+  <section id="lista-kontrolna" aria-labelledby="h-lista">
     <div class="sec-head">
       <span class="eyebrow">Przed każdym szkoleniem</span>
       <h2 id="h-lista">Lista kontrolna na 2 minuty</h2>
@@ -550,7 +604,7 @@ mojego wyraźnego "startuj".</pre>
   </section>
 
   <!-- FAQ -->
-  <section aria-labelledby="h-faq">
+  <section id="pytania" aria-labelledby="h-faq">
     <div class="sec-head">
       <span class="eyebrow">Pułapki, na które trafiliśmy</span>
       <h2 id="h-faq">Najczęstsze pytania przy wdrożeniu</h2>
@@ -568,7 +622,7 @@ mojego wyraźnego "startuj".</pre>
   </section>
 
   <!-- WYNIKI -->
-  <section aria-labelledby="h-wyniki">
+  <section id="wyniki" aria-labelledby="h-wyniki">
     <div class="sec-head">
       <span class="eyebrow">Pierwszy test · 29 listopada 2026</span>
       <h2 id="h-wyniki">Tak wyszła pierwsza prywatna transmisja</h2>
@@ -583,6 +637,7 @@ mojego wyraźnego "startuj".</pre>
   </section>
 
   <footer>BudujemyAI Live · OBS Studio 33 + narzędzie <code>live</code> + aplikacja na pulpicie. Zbudowane z Claude w listopadzie 2026. Repozytorium: budujemyai-livewrapcam (prywatne).</footer>
+</div>
 </div>
 
 <script>
@@ -628,6 +683,41 @@ mojego wyraźnego "startuj".</pre>
     odswiez();
   });
   odswiez();
+
+  // Konspekt: podświetla dział, w którym jesteś; na węższym ekranie otwiera się przyciskiem
+  var nav = document.getElementById('konspekt');
+  var przycisk = document.querySelector('.toc-btn');
+  var linki = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
+  var cele = linki.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  function zamknij() { nav.classList.remove('open'); przycisk.setAttribute('aria-expanded', 'false'); }
+  przycisk.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var otwarty = nav.classList.toggle('open');
+    przycisk.setAttribute('aria-expanded', otwarty ? 'true' : 'false');
+  });
+  linki.forEach(function (a) { a.addEventListener('click', zamknij); });
+  document.addEventListener('click', function (e) { if (nav.classList.contains('open') && !nav.contains(e.target)) zamknij(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('open')) { zamknij(); przycisk.focus(); } });
+
+  function biezacy() {
+    var prog = Math.min(120, window.innerHeight * 0.3);
+    var dol = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    var akt = 0, aktGl = 0;
+    cele.forEach(function (el, i) {
+      if (el && el.getBoundingClientRect().top <= prog) {
+        akt = i;
+        if (!linki[i].closest('ol ol')) aktGl = i;
+      }
+    });
+    if (dol) { akt = aktGl = cele.length - 1; }
+    linki.forEach(function (a, i) {
+      if (i === akt || i === aktGl) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', biezacy, { passive: true });
+  window.addEventListener('resize', biezacy);
+  biezacy();
 })();
 </script>
 </body>
