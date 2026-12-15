@@ -129,7 +129,7 @@ Kończy transmisję i nagranie zaczęte razem z nią (`--nagrywaj`). Nagranie za
 
 ### `live nagraj` / `live nagraj-stop`
 
-Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` (i `live probka`) najpierw sprawdza, czy obraz OBS zgadza się z zapisanym układem i obszarem — inaczej odmawia (`ZLY_OBRAZ`, wskazówka: `live przygotuj`). `live nagraj` też uruchamia strażnika (`--limit-godzin`). `live nagraj-stop` kończy nagranie i podaje ścieżkę pliku; transmisji nie rusza. Obok nagrania powstaje plik kamery; `live nagraj-stop` podaje też jego ścieżkę (`dane.plikKamery`).
+Nagranie lokalne w OBS, bez YouTube, do folderu nagrań. `live nagraj` (i `live probka`) najpierw sprawdza, czy obraz OBS zgadza się z zapisanym układem i obszarem — inaczej odmawia (`ZLY_OBRAZ`, wskazówka: `live przygotuj`). `live nagraj` sprawdza też mikrofon tak jak `live start` (źródło, urządzenie, wyciszenie, sygnał przez 1,5 s — trzeba wtedy mówić) i przy martwym mikrofonie odmawia (`KONTROLA_NIE_PRZESZLA`), bo OBS nagrałby ciszę bez słowa (2026-12-15: urządzenie BRIO niewidoczne przy starcie OBS). `live probka` mikrofonu nie sprawdza. `live nagraj` uruchamia też strażnika (`--limit-godzin`). `live nagraj-stop` kończy nagranie i podaje ścieżkę pliku; transmisji nie rusza. Obok nagrania powstaje plik kamery; `live nagraj-stop` podaje też jego ścieżkę (`dane.plikKamery`).
 
 ### `live sparuj [plik]`
 
@@ -226,7 +226,7 @@ Mała aplikacja (Electron 45.3.2) w folderze `aplikacja\`. Każdy przycisk woła
 | Przełączniki „Kamera w kadrze” i „Kamera w obszarze” | wykluczają się — włączenie jednego wybiera układ („pas” albo „obszar”) i włącza kamerę; wyłączenie włączonego wyłącza kamerę (układ zostaje) | `live obszar --uklad pas\|obszar --z-kamera`, `--bez-kamery` |
 | Kamera: Pozycja, Rozmiar | lewo/środek/prawo (tylko układ „pas”); cały pas/S/M/L, w układzie „obszar” tylko S/M/L | `live obszar --pozycja …`, `--kamera …` |
 | **Transmituj na YouTube** | okno potwierdzenia: „Transmisja na YouTube ruszy od razu. Czy w YouTube Studio jest zaplanowana transmisja z Twoim dedykowanym kluczem i właściwą widocznością (próby: Prywatna)?”, pole „Nagrywaj jednocześnie” (zaznaczone), „Tak, zaczynam” / „Anuluj” (domyślnie zaznaczone jest Anuluj) | `live start --potwierdzam [--nagrywaj]`; odmowy kontroli przed startem pokazuje pod przyciskami |
-| **Nagraj (bez YouTube)** | nagranie lokalne | `live nagraj` |
+| **Nagraj (bez YouTube)** | nagranie lokalne; przed startem ta sama kontrola mikrofonu co przy transmisji (trzeba mówić w chwili kliknięcia) | `live nagraj` |
 | **Stop** (dwa kliknięcia) | kończy wszystko, co trwa: transmisję i nagranie, także nagranie zaczęte osobno | `live stop`, potem `live nagraj-stop` |
 
 Plik kamery (rozdział „Plik kamery”) nie ma własnych przycisków: w trakcie nagrania lista pod stanem OBS pokazuje linię „Plik kamery: nagrywa się obok”, po Stop wynik podaje ścieżkę pliku kamery, a kłopoty z nim przychodzą jako ostrzeżenia. Plakietka jest bez zmian.

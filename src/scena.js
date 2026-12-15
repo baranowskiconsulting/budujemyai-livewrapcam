@@ -667,23 +667,7 @@ export async function kontrolaPrzedStartem(klient, ustawienia, { czekaj = pauza,
   }
 
   // Mikrofon
-  const mikrofon = { urzadzenie: null, szczyt: 0 };
-  const ust = await klient.zadanieLubNull('GetInputSettings', { inputName: NAZWY.mikrofon });
-  if (!ust) {
-    bledy.push(`W OBS nie ma źródła „${NAZWY.mikrofon}”. Uruchom „live przygotuj”.`);
-  } else {
-    const urzadzenia = await listaWlasciwosci(klient, NAZWY.mikrofon, POLA.mikrofon.urzadzenie);
-    const wybrane = urzadzenia.find((x) => x.itemValue === ust.inputSettings?.[POLA.mikrofon.urzadzenie]);
-    mikrofon.urzadzenie = wybrane?.itemName ?? null;
-    if (!wybrane) bledy.push(`Mikrofon w OBS nie jest wybrany albo urządzenie zniknęło. Uruchom „live przygotuj”.`);
-    else if (!pasujeMikrofon(wybrane.itemName, ustawienia.urzadzenia)) bledy.push(`Mikrofon w OBS to „${wybrane.itemName}”, a ma być urządzenie „${ustawienia.urzadzenia.mikrofon}”. Uruchom „live przygotuj”.`);
-    const { inputMuted } = await klient.zadanie('GetInputMute', { inputName: NAZWY.mikrofon });
-    if (inputMuted) bledy.push('Mikrofon jest wyciszony w OBS.');
-    const poziom = await zmierzPoziom(klient, NAZWY.mikrofon, czasPomiaruMs, czekaj);
-    mikrofon.szczyt = poziom.szczyt;
-    if (poziom.probki === 0) bledy.push('OBS nie podaje poziomu mikrofonu (źródło nieaktywne). Sprawdź mikrofon w mikserze OBS.');
-    else if (poziom.szczyt < PROG_CISZY) bledy.push(`Mikrofon nie daje sygnału (szczyt ${decybele(poziom.szczyt)}). Sprawdź, czy jest podłączony i niewyciszony przyciskiem.`);
-  }
+  const { mikrofon } = await kontrolaMikrofonu(klient, ustawienia, { czekaj, czasPomiaruMs, bledy });
 
   // Dźwięk pulpitu i inne wejścia globalne muszą być wyciszone
   const specjalne = await klient.zadanie('GetSpecialInputs');
@@ -705,4 +689,31 @@ export async function kontrolaPrzedStartem(klient, ustawienia, { czekaj = pauza,
   }
 
   return { bledy, ostrzezenia, mikrofon };
+}
+
+/**
+ * Kontrola mikrofonu przed transmisją i przed nagraniem: źródło istnieje, urządzenie jest wybrane i właściwe,
+ * niewyciszone i daje sygnał powyżej progu ciszy (pomiar przez `czasPomiaruMs` — trzeba wtedy mówić).
+ * Klient musi mieć w subskrypcji zdarzenia InputVolumeMeters.
+ * @returns {Promise<{bledy: string[], mikrofon: {urzadzenie: string|null, szczyt: number}}>}
+ */
+export async function kontrolaMikrofonu(klient, ustawienia, { czekaj = pauza, czasPomiaruMs = 1500, bledy = [] } = {}) {
+  const mikrofon = { urzadzenie: null, szczyt: 0 };
+  const ust = await klient.zadanieLubNull('GetInputSettings', { inputName: NAZWY.mikrofon });
+  if (!ust) {
+    bledy.push(`W OBS nie ma źródła „${NAZWY.mikrofon}”. Uruchom „live przygotuj”.`);
+  } else {
+    const urzadzenia = await listaWlasciwosci(klient, NAZWY.mikrofon, POLA.mikrofon.urzadzenie);
+    const wybrane = urzadzenia.find((x) => x.itemValue === ust.inputSettings?.[POLA.mikrofon.urzadzenie]);
+    mikrofon.urzadzenie = wybrane?.itemName ?? null;
+    if (!wybrane) bledy.push(`Mikrofon w OBS nie jest wybrany albo urządzenie zniknęło. Uruchom „live przygotuj”.`);
+    else if (!pasujeMikrofon(wybrane.itemName, ustawienia.urzadzenia)) bledy.push(`Mikrofon w OBS to „${wybrane.itemName}”, a ma być urządzenie „${ustawienia.urzadzenia.mikrofon}”. Uruchom „live przygotuj”.`);
+    const { inputMuted } = await klient.zadanie('GetInputMute', { inputName: NAZWY.mikrofon });
+    if (inputMuted) bledy.push('Mikrofon jest wyciszony w OBS.');
+    const poziom = await zmierzPoziom(klient, NAZWY.mikrofon, czasPomiaruMs, czekaj);
+    mikrofon.szczyt = poziom.szczyt;
+    if (poziom.probki === 0) bledy.push('OBS nie podaje poziomu mikrofonu (źródło nieaktywne). Sprawdź mikrofon w mikserze OBS.');
+    else if (poziom.szczyt < PROG_CISZY) bledy.push(`Mikrofon nie daje sygnału (szczyt ${decybele(poziom.szczyt)}). Sprawdź, czy jest podłączony i niewyciszony przyciskiem.`);
+  }
+  return { bledy, mikrofon };
 }

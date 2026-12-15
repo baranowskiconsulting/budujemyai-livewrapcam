@@ -379,7 +379,7 @@ test('stop zostawia nagranie zaczęte osobno („live nagraj”)', async (t) => 
 });
 
 test('nagraj i nagraj-stop: nagranie lokalne bez YouTube, ze strażnikiem', async (t) => {
-  const atrapa = await zAtrapa(t);
+  const atrapa = await zAtrapa(t, { przygotuj: (s) => { s.poziomy.Mikrofon = 0.3; } });
   const k = kontekst(t, atrapa);
   await live(k, 'przygotuj'); // obraz OBS zgodny z układem (nagraj i probka to sprawdzają)
   const w = await live(k, 'nagraj');
@@ -393,6 +393,35 @@ test('nagraj i nagraj-stop: nagranie lokalne bez YouTube, ze strażnikiem', asyn
   assert.match(stop.komunikat, /Nagranie zakończone: .*\.mkv/);
   assert.equal((await live(k, 'nagraj-stop')).komunikat, 'Nagranie nie trwa.');
   assert.ok(!atrapa.typyZadan.includes('StartStream'));
+});
+
+test('nagraj odmawia, gdy mikrofon jest martwy (brak poziomu, cisza, wyciszony, urządzenie zniknęło) — bez StartRecord i bez strażnika', async (t) => {
+  const atrapa = await zAtrapa(t);
+  const k = kontekst(t, atrapa);
+  await live(k, 'przygotuj');
+
+  const brak = await live(k, 'nagraj');
+  assert.equal(brak.ok, false);
+  assert.equal(brak.kod, 'KONTROLA_NIE_PRZESZLA');
+  assert.ok(brak.linie.some((l) => /poziomu mikrofonu/.test(l)), brak.linie.join('\n'));
+
+  atrapa.stan.poziomy[NAZWY.mikrofon] = 0;
+  const cisza = await live(k, 'nagraj');
+  assert.ok(cisza.linie.some((l) => /nie daje sygnału/.test(l)), cisza.linie.join('\n'));
+
+  atrapa.stan.poziomy[NAZWY.mikrofon] = 0.3;
+  atrapa.stan.wejscia.get(NAZWY.mikrofon).inputMuted = true;
+  const wyciszony = await live(k, 'nagraj');
+  assert.ok(wyciszony.linie.some((l) => /wyciszony/.test(l)), wyciszony.linie.join('\n'));
+  atrapa.stan.wejscia.get(NAZWY.mikrofon).inputMuted = false;
+
+  atrapa.stan.wejscia.get(NAZWY.mikrofon).inputSettings.device_id = 'nie-ma-takiego';
+  const zniknal = await live(k, 'nagraj');
+  assert.ok(zniknal.linie.some((l) => /urządzenie zniknęło/.test(l)), zniknal.linie.join('\n'));
+
+  assert.ok(!atrapa.typyZadan.includes('StartRecord'));
+  assert.equal(atrapa.stan.nagranie.aktywne, false);
+  assert.equal(k.straznik.length, 0, 'strażnik nie rusza przy odmowie');
 });
 
 test('probka: krótkie nagranie lokalne, potem stop; ostrzega, gdy nagranie ma własną jakość', async (t) => {
@@ -420,7 +449,7 @@ test('probka: krótkie nagranie lokalne, potem stop; ostrzega, gdy nagranie ma w
 const opisPary = (plik) => JSON.parse(fs.readFileSync(plik, 'utf8'));
 
 test('nagraj i nagraj-stop z plikiem kamery: dwa pliki o wspólnej nazwie i opis .kamera.json z przesunięciem', async (t) => {
-  const atrapa = await zAtrapa(t);
+  const atrapa = await zAtrapa(t, { przygotuj: (s) => { s.poziomy.Mikrofon = 0.3; } });
   const k = kontekst(t, atrapa);
   await live(k, 'przygotuj');
   atrapa.stan.zapisKamery.nazwaPozniejS = 1; // wtyczka nadaje nazwę sekundę później niż OBS
@@ -449,7 +478,7 @@ test('nagraj i nagraj-stop z plikiem kamery: dwa pliki o wspólnej nazwie i opis
 });
 
 test('trzy nagrania jedno po drugim: pary się nie mylą, nic nie jest nadpisane', async (t) => {
-  const atrapa = await zAtrapa(t);
+  const atrapa = await zAtrapa(t, { przygotuj: (s) => { s.poziomy.Mikrofon = 0.3; } });
   const k = kontekst(t, atrapa);
   await live(k, 'przygotuj');
   for (const [czas, pozniej] of [['2026-12-11 10-00-00', 1], ['2026-12-11 10-00-03', 0], ['2026-12-11 10-00-05', 1]]) {
@@ -465,7 +494,7 @@ test('trzy nagrania jedno po drugim: pary się nie mylą, nic nie jest nadpisane
 });
 
 test('kłopot z plikiem kamery to tylko ostrzeżenie: wtyczka nie ruszyła, brak wtyczki, brak ffmpeg — nagranie zawsze przechodzi', async (t) => {
-  const atrapa = await zAtrapa(t);
+  const atrapa = await zAtrapa(t, { przygotuj: (s) => { s.poziomy.Mikrofon = 0.3; } });
   const k = kontekst(t, atrapa);
   await live(k, 'przygotuj');
 
@@ -510,7 +539,7 @@ test('kłopot z plikiem kamery to tylko ostrzeżenie: wtyczka nie ruszyła, brak
 });
 
 test('OBS odmawia założenia filtra albo milczy przy pliku kamery: nagraj i probka przechodzą, nagranie zawsze kończone', async (t) => {
-  const atrapa = await zAtrapa(t);
+  const atrapa = await zAtrapa(t, { przygotuj: (s) => { s.poziomy.Mikrofon = 0.3; } });
   const k = kontekst(t, atrapa);
   await live(k, 'przygotuj');
 
@@ -589,7 +618,7 @@ test('nagranie zakończone w trakcie transmisji: przesunięcie odłożone, filtr
 });
 
 test('nagranie zatrzymane poza „live” (strażnik, przycisk w OBS): następne „nagraj-stop” zdejmuje filtr i dopasowuje zaległą parę', async (t) => {
-  const atrapa = await zAtrapa(t);
+  const atrapa = await zAtrapa(t, { przygotuj: (s) => { s.poziomy.Mikrofon = 0.3; } });
   const k = kontekst(t, atrapa);
   await live(k, 'przygotuj');
   atrapa.stan.zapisKamery.nazwaPozniejS = 1;

@@ -2,8 +2,9 @@
 // Obok głównego pliku powstaje plik samej kamery (src/zapis-kamery.js); kłopot z nim to tylko ostrzeżenie.
 
 import { potwierdzStartZapisu, zacznijZapisKamery } from '../nagranie.js';
+import { SUBSKRYPCJE } from '../obs.js';
 import { czekajAz, zObs } from '../polaczenie.js';
-import { kontrolaObrazu, WSKAZOWKA_OBRAZU } from '../scena.js';
+import { kontrolaMikrofonu, kontrolaObrazu, WSKAZOWKA_OBRAZU } from '../scena.js';
 import { odmowaStraznika } from '../straznik.js';
 import { czytajUstawienia } from '../ustawienia.js';
 import { BladLive } from '../wynik.js';
@@ -26,6 +27,18 @@ export async function wykonaj(arg, k) {
     // Obraz OBS musi pasować do zapisanego układu (np. układ zmieniony przy wyłączonym OBS) — inaczej nagranie miałoby zły rozmiar.
     const obraz = await kontrolaObrazu(klient, ustawienia);
     if (obraz) throw new BladLive('ZLY_OBRAZ', `Nie zaczynam nagrania: ${obraz}`, { wskazowka: WSKAZOWKA_OBRAZU });
+    // Mikrofon: nagranie bez dźwięku jest bezużyteczne, a OBS nagrywa ciszę bez słowa (np. gdy urządzenie zniknęło).
+    const mikrofon = await kontrolaMikrofonu(klient, ustawienia, { czekaj: k.czekaj });
+    if (mikrofon.bledy.length) {
+      return {
+        ok: false,
+        kod: 'KONTROLA_NIE_PRZESZLA',
+        komunikat: 'Nie zaczynam nagrania — mikrofon nie przeszedł kontroli:',
+        linie: mikrofon.bledy.map((x) => `• ${x}`),
+        wskazowka: 'Mów w chwili startu (kontrola słucha przez 1,5 s). Gdy mikrofon jest martwy: zamknij OBS (Plik → Zakończ), sprawdź, czy kamera BRIO jest podłączona, i uruchom OBS ponownie.',
+        dane: { bledy: mikrofon.bledy },
+      };
+    }
     const straznik = await k.uruchomStraznika({ limitMin: limitGodzin * 60 });
     if (straznik.czuwa === false) return odmowaStraznika(straznik);
     // Filtr zapisu kamery zakładamy PRZED nagraniem: wtyczka sama ruszy razem z nim.
@@ -46,5 +59,5 @@ export async function wykonaj(arg, k) {
       wskazowka: 'Koniec nagrania: „live nagraj-stop”.',
       dane: { nagranie: true, rozpoczete: true, folder: recordDirectory, kameraNagrywa: kamera.rusza, straznik },
     };
-  });
+  }, { subskrypcje: SUBSKRYPCJE.General | SUBSKRYPCJE.Outputs | SUBSKRYPCJE.InputVolumeMeters });
 }

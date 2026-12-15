@@ -137,7 +137,7 @@ test('zaległy filtr przed startem: po zdjęciu pełna pauza, dopiero potem nowy
   const zwykle = k.czekaj;
   k.czekaj = async (ms) => { czekania.push({ ms, filtr: Boolean(filtrZapisu(atrapa)), nagranie: atrapa.stan.nagranie.aktywne }); return zwykle(ms); };
   assert.equal((await live(k, 'nagraj')).ok, true);
-  const przedStartem = czekania.filter((c) => !c.nagranie && c.ms >= 1000);
+  const przedStartem = czekania.filter((c) => !c.nagranie && c.ms === 1000);
   assert.deepEqual(przedStartem.map((c) => [c.ms, c.filtr]), [[1000, false], [1000, true]], 'sekunda po zdjęciu starego, sekunda po założeniu nowego');
   await live(k, 'nagraj-stop');
   assert.deepEqual(atrapa.naruszenia, []);
