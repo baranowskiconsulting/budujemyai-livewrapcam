@@ -3,13 +3,275 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BudujemyAI Live</title>
-<meta name="description" content="Jak wdrożyć nakładkę na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, kamera w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
-<meta property="og:title" content="BudujemyAI Live">
-<meta property="og:description" content="Jak wdrożyć nakładkę na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, kamera w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
+<title>Szkolenia na żywo na YouTube z OBS | BudujemyAI Live</title>
+<meta name="description" content="Nakładka na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, Ty w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
+<link rel="canonical" href="https://localcam.pl/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="author" content="Daniel Baranowski">
+<meta name="theme-color" content="#161d28">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="BudujemyAI Live">
+<meta property="og:locale" content="pl_PL">
 <meta property="og:url" content="https://localcam.pl/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161d28'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23dfe6f0' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23d4322c'/%3E%3C/svg%3E">
+<meta property="og:title" content="Szkolenia na żywo na YouTube z OBS | BudujemyAI Live">
+<meta property="og:description" content="Nakładka na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, Ty w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
+<meta property="og:image" content="https://localcam.pl/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BudujemyAI Live: kadr szkolenia na YouTube z ostrym ekranem i kamerą w rogu">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Szkolenia na żywo na YouTube z OBS | BudujemyAI Live">
+<meta name="twitter:description" content="Nakładka na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, Ty w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.">
+<meta name="twitter:image" content="https://localcam.pl/og.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- JSON-LD: generuje narzedzia/strona-seo.mjs z treści strony (pytania i kroki) — nie edytować ręcznie -->
+<script type="application/ld+json" id="dane-seo">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://localcam.pl/#aplikacja",
+      "name": "BudujemyAI Live",
+      "alternateName": [
+        "LocalCam",
+        "Transmisja na żywo",
+        "budujemyai-livewrapcam"
+      ],
+      "url": "https://localcam.pl/",
+      "description": "Nakładka na darmowy OBS Studio do szkoleń na żywo na YouTube: aplikacja na pulpit „Transmisja na żywo” i narzędzie live. Wybrany obszar ekranu trafia do transmisji piksel w piksel, kamera jest w kadrze, a transmisja i nagranie startują jednym przyciskiem.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareRequirements": "OBS Studio 33, karta graficzna NVIDIA (NVENC), Node.js 24",
+      "inLanguage": "pl",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "PLN"
+      },
+      "featureList": [
+        "Obszar ekranu w transmisji piksel w piksel, bez rozmycia tekstu",
+        "Dwa układy kadru: kamera w pasie pod ekranem (1440p) albo w rogu obszaru (np. 1080p)",
+        "Transmisja na YouTube i nagranie na dysk jednocześnie",
+        "Kodowanie kartą graficzną NVIDIA (NVENC HEVC, 30 kl./s)",
+        "Kontrola mikrofonu i zaplanowanej transmisji przed startem",
+        "Strażnik kończący transmisję, gdy aplikacja zniknie",
+        "Sterowanie i konfiguracja przez asystenta AI (np. Claude Code)"
+      ],
+      "image": "https://localcam.pl/og.png",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "sameAs": [
+        "https://github.com/baranowskiconsulting/budujemyai-livewrapcam"
+      ],
+      "author": {
+        "@id": "https://danielbaranowski.pl/#daniel"
+      },
+      "publisher": {
+        "@id": "https://budujemyai.pl/#organizacja"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://danielbaranowski.pl/#daniel",
+      "name": "Daniel Baranowski",
+      "url": "https://danielbaranowski.pl/",
+      "jobTitle": "Twórca projektu BudujemyAI, konsultant wdrożeń AI"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://budujemyai.pl/#organizacja",
+      "name": "BudujemyAI",
+      "url": "https://budujemyai.pl/"
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://localcam.pl/#strona",
+      "url": "https://localcam.pl/",
+      "name": "BudujemyAI Live",
+      "alternateName": "LocalCam",
+      "inLanguage": "pl",
+      "publisher": {
+        "@id": "https://budujemyai.pl/#organizacja"
+      }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://localcam.pl/#strona-glowna",
+      "url": "https://localcam.pl/",
+      "name": "Szkolenia na żywo na YouTube z OBS | BudujemyAI Live",
+      "description": "Nakładka na OBS do szkoleń na YouTube: ostry ekran piksel w piksel, Ty w kadrze, transmisja i nagranie jednym przyciskiem. Instrukcja krok po kroku.",
+      "inLanguage": "pl",
+      "isPartOf": {
+        "@id": "https://localcam.pl/#strona"
+      },
+      "about": {
+        "@id": "https://localcam.pl/#aplikacja"
+      },
+      "author": {
+        "@id": "https://danielbaranowski.pl/#daniel"
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://localcam.pl/og.png",
+        "width": 1200,
+        "height": 630
+      }
+    },
+    {
+      "@type": "HowTo",
+      "@id": "https://localcam.pl/#wdrozenie",
+      "name": "Jak wdrożyć BudujemyAI Live: od zera do pierwszej transmisji na YouTube",
+      "inLanguage": "pl",
+      "tool": [
+        {
+          "@type": "HowToTool",
+          "name": "OBS Studio 33 (wersja ZIP)"
+        },
+        {
+          "@type": "HowToTool",
+          "name": "Karta graficzna NVIDIA"
+        },
+        {
+          "@type": "HowToTool",
+          "name": "Asystent AI z dostępem do plików, np. Claude Code"
+        }
+      ],
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Włącz transmisje na żywo na kanale YouTube",
+          "text": "YouTube Studio → Utwórz → Transmisja na żywo. YouTube poprosi o weryfikację numerem telefonu. Brak filmów ani subskrybentów nie przeszkadza: do nadawania z OBS nie ma progu.",
+          "url": "https://localcam.pl/#krok-1"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Pobierz OBS Studio w wersji ZIP",
+          "text": "Pobierz z obsproject.com albo z wydań na GitHubie plik OBS-Studio-…-Windows-x64.zip (ok. 225 MB, my używamy wersji 33.0.3) i rozpakuj do C:\\OBS-BudujemyAI. Wersja ZIP działa bez instalatora i trzyma ustawienia we własnym folderze.",
+          "url": "https://localcam.pl/#krok-2"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Wyślij swojemu AI link do repozytorium",
+          "text": "Kod aplikacji leży w repozytorium budujemyai-livewrapcam. Repozytorium jest publiczne: wklej asystentowi poniższą wiadomość.",
+          "url": "https://localcam.pl/#krok-3"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 4,
+          "name": "Pierwsze uruchomienie OBS",
+          "text": "C:\\OBS-BudujemyAI → Uruchom OBS BudujemyAI.cmd. Zapora Windows zapyta o dostęp z sieci: kliknij Anuluj.",
+          "url": "https://localcam.pl/#krok-4"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 5,
+          "name": "Koder i scena",
+          "text": "Ustawień kodera OBS nie pozwala zmieniać zdalnie, więc asystent zapisuje je w plikach profilu przy zamkniętym OBS. Gdy o to poprosi, zamknij OBS przez Plik → Zakończ, nigdy przez Menedżera zadań.",
+          "url": "https://localcam.pl/#krok-5"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 6,
+          "name": "Zaplanowana transmisja w YouTube Studio",
+          "text": "Utwórz → Transmisja na żywo → Oprogramowanie do transmisji na żywo → Zaplanuj transmisję → Utwórz nową. Ten sam klucz przy każdym szkoleniu.",
+          "url": "https://localcam.pl/#krok-6"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 7,
+          "name": "Klucz transmisji w OBS",
+          "text": "Plik → Ustawienia → Transmisja → YouTube - RTMPS → Użyj klucza transmisji → wklej → Zastosuj → OK. Na stronie zaplanowanej transmisji, nad podglądem, wybierz z listy Klucz swój nowy klucz i kliknij ikonę kopiowania obok. W OBS:",
+          "url": "https://localcam.pl/#krok-7"
+        },
+        {
+          "@type": "HowToStep",
+          "position": 8,
+          "name": "Transmisja z aplikacji na pulpicie",
+          "text": "Otwórz aplikację Transmisja na żywo, ustaw kadr i kliknij Transmituj na YouTube. Co dokładnie kliknąć, opisuje następna część.",
+          "url": "https://localcam.pl/#krok-8"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://localcam.pl/#pytania",
+      "inLanguage": "pl",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Transmisja nie startuje: „Mikrofon nie daje sygnału”",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Kontrola przed startem przez 1,5 s mierzy mikrofon. Jeśli akurat milczysz, zobaczy ciszę i odmówi. Kliknij „Tak, zaczynam”, mówiąc na głos. Jeśli pasek mikrofonu w OBS stoi także przy mówieniu, sprawdź w Windows: Ustawienia → System → Dźwięk → Wejście."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Na podglądzie nie widać kamery",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Najczęściej kamera jest po prostu wyłączona przełącznikiem w aplikacji. Zaraz po uruchomieniu OBS kamera potrzebuje też kilku sekund, zanim pokaże obraz."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Czym różni się klucz transmisji od URL transmisji?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "URL to wspólny adres serwerów YouTube, który OBS wpisuje sam. Klucz to Twój prywatny kod, który wiąże obraz z Twoją zaplanowaną transmisją. Wklejasz w OBS tylko klucz i nie pokazujesz go nikomu."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Czy da się przełączyć układ w trakcie transmisji?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nie. Zmiana układu albo obszaru zmienia rozdzielczość obrazu, a tej OBS nie pozwala zmienić w trakcie nadawania. Kamerę (włącz, wyłącz, rozmiar) zmienisz bez przerywania: plakietka → Panel."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Dlaczego OBS wysyła 10 Mb/s, a koder ma ustawione 15?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "OBS stosuje limit zalecany przez YouTube dla obrazu 1080p. Przy obrazie 1920×1080 to w porządku: test wypadł bardzo dobrze."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Tekst na laptopie kursanta jest mniejszy niż u mnie",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "W układzie z pasem obraz ma 1440p, więc laptop 1920×1080 zmniejsza go do 75%. Jeśli szkolenie oglądają głównie osoby z laptopów, wybierz „Kamera w obszarze” z obszarem 1920×1080: wtedy tekst ma u nich 100%."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Czy mogę zamknąć OBS krzyżykiem albo przez Menedżera zadań?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Zamykaj tylko przez Plik → Zakończ. Po zabiciu procesu OBS przy następnym starcie pyta o tryb awaryjny, a w nim sterowanie z aplikacji nie działa. Gdy zobaczysz to pytanie, wybierz „Uruchom normalnie”."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Na tekście widać lekkie kolorowe obwódki",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "To ślad wygładzania czcionek ClearType po kompresji wideo. Widać to dopiero w powiększeniu; w skali 100% tekst jest czytelny. Da się to usunąć dodatkowym filtrem, ale u nas nie było potrzeby."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -647,7 +909,7 @@ mojego wyraźnego "startuj".</pre>
     <p class="quote">„Transmisja wyglądała fenomenalnie, zapis również.”</p>
   </section>
 
-  <footer>BudujemyAI Live · OBS Studio 33 + narzędzie <code>live</code> + aplikacja na pulpicie. Zbudowane z Claude w listopadzie 2026. Repozytorium: <a href="https://github.com/baranowskiconsulting/budujemyai-livewrapcam" target="_blank" rel="noopener">budujemyai-livewrapcam</a> (publiczne, licencja Apache 2.0).</footer>
+  <footer>Autor: <a href="https://danielbaranowski.pl" target="_blank" rel="noopener">Daniel Baranowski</a>, twórca <a href="https://budujemyai.pl" target="_blank" rel="noopener">BudujemyAI</a>. BudujemyAI Live · OBS Studio 33 + narzędzie <code>live</code> + aplikacja na pulpicie. Zbudowane z Claude w listopadzie 2026. Repozytorium: <a href="https://github.com/baranowskiconsulting/budujemyai-livewrapcam" target="_blank" rel="noopener">budujemyai-livewrapcam</a> (publiczne, licencja Apache 2.0).</footer>
 </div>
 </div>
 

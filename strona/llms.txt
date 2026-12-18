@@ -1,0 +1,33 @@
+# BudujemyAI Live
+
+> Nakładka na darmowy OBS Studio do szkoleń na żywo na YouTube. Aplikacja na pulpit „Transmisja na żywo” i narzędzie `live` ustawiają OBS raz dobrze: wybrany obszar ekranu trafia do transmisji piksel w piksel (tekst bez rozmycia), kamera prowadzącego jest w kadrze, a transmisja na YouTube i nagranie na dysk startują jednym przyciskiem.
+
+Strona: https://localcam.pl/
+Inne nazwy: LocalCam, Transmisja na żywo
+Autor: Daniel Baranowski (https://danielbaranowski.pl), projekt BudujemyAI (https://budujemyai.pl)
+Kod: https://github.com/baranowskiconsulting/budujemyai-livewrapcam (licencja Apache 2.0)
+Język: polski
+Cena: za darmo (OBS Studio też jest darmowy)
+
+## Co robi
+
+- Obszar ekranu w transmisji bez skalowania: kursant widzi kod, tabele i drobny tekst tak jak prowadzący.
+- Dwa układy kadru: „Kamera w kadrze” (ekran u góry, kamera w pasie pod spodem, obraz 2560×1440) i „Kamera w obszarze” (obszar = cały obraz, np. 1920×1080, kamera w prawym dolnym rogu, rozmiar S/M/L).
+- Transmisja na YouTube i nagranie na dysk jednocześnie, w tej samej jakości.
+- Kodowanie kartą NVIDIA (NVENC HEVC, 30 kl./s); w teście ok. 1% zajętości procesora i 0 zgubionych klatek.
+- Bezpieczeństwo: start wymaga potwierdzenia zaplanowanej transmisji i sygnału z mikrofonu; strażnik kończy nadawanie, gdy aplikacja zniknie albo po 4 godzinach.
+- Instalację, konfigurację i sprawdzanie OBS robi asystent AI (np. Claude Code) poleceniami `live`.
+
+## Wymagania
+
+- Windows 10 lub 11, karta graficzna NVIDIA, kamera i mikrofon, ok. 20 Mb/s wysyłania.
+- OBS Studio 33 w wersji ZIP, kanał YouTube z włączonymi transmisjami na żywo.
+
+## Najważniejsze sekcje strony
+
+- Dwa układy kadru: https://localcam.pl/#uklady
+- Porównanie z Google Meet i Zoom: https://localcam.pl/#porownanie
+- Wdrożenie krok po kroku (8 kroków): https://localcam.pl/#wdrozenie
+- Aplikacja na pulpicie: https://localcam.pl/#aplikacja
+- Lista kontrolna przed szkoleniem: https://localcam.pl/#lista-kontrolna
+- Pytania i pułapki: https://localcam.pl/#pytania
